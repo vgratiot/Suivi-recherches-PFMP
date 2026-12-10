@@ -6,7 +6,7 @@ import { downloadTextFile } from '../utils/helpers';
 const MODELES_DOCUMENTS = [
   {
     id: 'mod-cv-mp3d',
-    titre: 'Modèle de CV — Bac Pro',
+    titre: 'Modèle de CV — Bac Pro MP3D',
     categorie: 'CV',
     resume: 'Structure adaptée aux bureaux d’études mécaniques :',
     contenu: `
@@ -56,31 +56,32 @@ Mail :
 FORMATION CAP MENUISIER FABRICANT
 
 SAVOIR-FAIRE PRATIQUES
-- Lecture de plans simples et prise de cotes
+- Lecture de plans et prise de cotes
 - Préparation de pièces et assemblage en atelier
-- Utilisation des équipements de contrôle et d’outillage dans le respect des règles de sécurité
+- Utilisation des équipements dans le respect des règles de sécurité
 - Rigueur, assiduité et esprit d’équipe
 
 ETUDES - DIPLOMES :    
 
-2016-2019 : Formation Bac………………………………..
+20..-20.. : Formation .......
 20..-20.. :.
-201… : Obtention…….
-201… : Obtention …..
+20..: Obtention ......
+20..: Obtention ......
 
 EXPERIENCE PROFESSIONNELLE - STAGE :               
-ANNEE : ………………………………………
+20.. : ………………………………………
+Tâches réalisées : .................
 
 CENTRES D’INTERETS :   
--    ……………………….
+- .....................
 
 `,
   },
   {
     id: 'mod-lm-spontanee',
-    titre: 'Lettre de motivation — Candidature spontanée bureau d’études / atelier',
+    titre: 'Lettre de motivation — Candidature spontanée',
     categorie: 'Lettre de motivation',
-    resume: 'Trame prête à adapter avec le nom de l’entreprise, les dates de stage et le projet professionnel.',
+    resume: 'Trame à adapter avec la formation, le nom de l’entreprise, les dates de stage et le projet professionnel.',
     contenu: `
 Prénom NOM						                NOM ENTREPRISE
 Adresse							                  NOM DU RESPONSABLE
@@ -98,7 +99,7 @@ Paragraphe 1 … (Présentation et demande)
 Actuellement élève en [Formation] au lycée Jules Verne de Château-Thierry, je prépare un diplôme préparant au métier de [métier]. Dans le cadre de ma formation, je dois effectuer une période de formation en milieu professionnel de [durée] semaines du [date] au [date].
 
 
-Paragraphe 2… (L’entreprise, Utilité du stage, Qualités et motivation)
+Paragraphe 2… (L’entreprise, utilité du stage, Qualités et motivation)
 
 Votre entreprise, reconnue dans le secteur [activité de l’entreprise], correspond pleinement à mon projet professionnel. Au cours de ma formation, j’ai acquis des bases solides en [compétences professionnelles].
 
@@ -111,7 +112,9 @@ Je reste à votre disposition pour un entretien téléphonique ou une rencontre 
 
 Dans l'attente d'une réponse de votre part, je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.
 
-Prénom Nom`,
+Prénom Nom
+
+P.J.: C.V. et document réponse`,
   },
 ];
 
