@@ -95,9 +95,9 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): T {
 }
 
 function buildIdentifiant(prenom: string, nom: string, existing: Utilisateur[]): string {
-  const base =
-    `${normalizeText(prenom).replace(/[^a-z0-9]/g, '')}.${normalizeText(nom).replace(/[^a-z0-9]/g, '')}` ||
-    'utilisateur';
+  const cleanP = normalizeText(prenom).replace(/[^a-z0-9]/g, '');
+  const cleanN = normalizeText(nom).replace(/[^a-z0-9]/g, '');
+  const base = [cleanP, cleanN].filter(Boolean).join('.') || 'utilisateur';
   let candidate = base.slice(0, 90);
   let count = 1;
   while (existing.some((u) => u.identifiant === candidate)) {
@@ -1467,11 +1467,22 @@ class FirestoreDataService {
     const currentEleves = [...this.lastState.eleves];
     const currentUsers = [...this.lastState.utilisateurs];
 
+    const serverPreinscriptions = await fsGetDocs<Preinscription>(
+      query(collection(db, 'preinscriptions'), limit(2000)),
+      'preinscriptions'
+    );
+    const preMap = new Map(serverPreinscriptions.map((p) => [p.id, p]));
+    const handledPreIds = new Set<string>();
+
     const seenInFile = new Set<string>();
     const defaultProf =
       currentUsers.find((u) => u.role === 'professeur' && u.statut === 'actif')?.id ?? actorUserId;
 
-    const ops: Array<{ type: 'set' | 'update'; col: string; id: string; data: Record<string, unknown> }> = [];
+    type BatchOp = { type: 'set' | 'update'; col: string; id: string; data: Record<string, unknown> };
+    const stage1ClassesOps: BatchOp[] = [];
+    const stage2GroupesOps: BatchOp[] = [];
+    const stage3EntitiesOps: BatchOp[] = [];
+    const stage4ChildrenOps: BatchOp[] = [];
 
     rows.forEach((rawRow, idx) => {
       const ligne = idx + 2;
@@ -1521,7 +1532,7 @@ class FirestoreDataService {
         };
         currentClasses.push(classe);
         snapshot.createdClasseIds.push(classe.id);
-        ops.push({
+        stage1ClassesOps.push({
           type: 'set',
           col: 'classes',
           id: classe.id,
@@ -1542,7 +1553,7 @@ class FirestoreDataService {
           };
           currentGroupes.push(grp);
           snapshot.createdGroupeIds.push(grp.id);
-          ops.push({
+          stage2GroupesOps.push({
             type: 'set',
             col: 'groupes',
             id: grp.id,
@@ -1575,7 +1586,7 @@ class FirestoreDataService {
 
         if (changedClass) {
           const histId = crypto.randomUUID();
-          ops.push({
+          stage4ChildrenOps.push({
             type: 'set',
             col: 'historiqueClasses',
             id: histId,
@@ -1595,11 +1606,11 @@ class FirestoreDataService {
           });
         }
 
-        const nextGroupes = groupeIds.length > 0 ? groupeIds : existingEleve.groupeIds;
+        const nextGroupes = (groupeIds.length > 0 ? groupeIds : existingEleve.groupeIds).slice(0, 20);
         const nextDob = dateNaissance || existingEleve.dateNaissance;
         const nextEmail = email || existingEleve.ownerEmail || '';
 
-        ops.push({
+        stage3EntitiesOps.push({
           type: 'update',
           col: 'eleves',
           id: existingEleve.id,
@@ -1638,12 +1649,12 @@ class FirestoreDataService {
           prenom,
           email,
           statut: 'actif',
-          modeAuthentification: 'google',
+          modeAuthentification: 'local',
           eleveId,
         };
         currentUsers.push(newUser);
         snapshot.createdUserIds.push(userId);
-        ops.push({
+        stage3EntitiesOps.push({
           type: 'set',
           col: 'utilisateurs',
           id: userId,
@@ -1652,21 +1663,15 @@ class FirestoreDataService {
 
         if (email) {
           const preId = emailToPreinscriptionId(email);
-          const preExists = this.lastState.preinscriptions?.some((p) => p.id === preId);
-          ops.push({
-            type: preExists ? 'update' : 'set',
-            col: 'preinscriptions',
-            id: preId,
-            data: preExists
-              ? {
-                  email,
-                  role: 'eleve',
-                  nom,
-                  prenom,
-                  eleveId,
-                  updatedAt: serverTimestamp(),
-                }
-              : {
+          if (!handledPreIds.has(preId)) {
+            handledPreIds.add(preId);
+            const existingPre = preMap.get(preId);
+            if (!existingPre) {
+              stage3EntitiesOps.push({
+                type: 'set',
+                col: 'preinscriptions',
+                id: preId,
+                data: {
                   id: preId,
                   email,
                   role: 'eleve',
@@ -1676,7 +1681,23 @@ class FirestoreDataService {
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp(),
                 },
-          });
+              });
+            } else if (existingPre.role === 'eleve') {
+              stage3EntitiesOps.push({
+                type: 'update',
+                col: 'preinscriptions',
+                id: preId,
+                data: {
+                  email,
+                  role: 'eleve',
+                  nom,
+                  prenom,
+                  eleveId,
+                  updatedAt: serverTimestamp(),
+                },
+              });
+            }
+          }
         }
 
         const newEleve: Eleve = {
@@ -1694,7 +1715,7 @@ class FirestoreDataService {
         };
         currentEleves.push(newEleve);
         snapshot.createdEleveIds.push(eleveId);
-        ops.push({
+        stage3EntitiesOps.push({
           type: 'set',
           col: 'eleves',
           id: eleveId,
@@ -1704,7 +1725,7 @@ class FirestoreDataService {
         const docTypes: TypeDocument[] = ['CV', 'Lettre de motivation', 'Document réponse'];
         for (const type of docTypes) {
           const docId = crypto.randomUUID();
-          ops.push({
+          stage4ChildrenOps.push({
             type: 'set',
             col: 'documents',
             id: docId,
@@ -1730,25 +1751,32 @@ class FirestoreDataService {
       }
     });
 
-    // Exécuter les écritures par lots Firestore (<= 400 ops / batch)
-    const CHUNK = 400;
-    for (let i = 0; i < ops.length; i += CHUNK) {
-      const slice = ops.slice(i, i + CHUNK);
-      const batch = writeBatch(db);
-      for (const op of slice) {
-        const ref = doc(db, op.col, op.id);
-        if (op.type === 'set') {
-          batch.set(ref, stripUndefined(op.data));
-        } else {
-          batch.update(ref, stripUndefined(op.data));
+    // Exécuter les écritures par phases ordonnées selon les dépendances des règles Firestore (<= 400 ops / batch)
+    const commitStage = async (stageOps: BatchOp[], stageLabel: string) => {
+      const CHUNK = 400;
+      for (let i = 0; i < stageOps.length; i += CHUNK) {
+        const slice = stageOps.slice(i, i + CHUNK);
+        const batch = writeBatch(db);
+        for (const op of slice) {
+          const ref = doc(db, op.col, op.id);
+          if (op.type === 'set') {
+            batch.set(ref, stripUndefined(op.data));
+          } else {
+            batch.update(ref, stripUndefined(op.data));
+          }
+        }
+        try {
+          await batch.commit();
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, `importPronoteRows/${stageLabel}`);
         }
       }
-      try {
-        await batch.commit();
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'importPronoteRows');
-      }
-    }
+    };
+
+    await commitStage(stage1ClassesOps, 'classes');
+    await commitStage(stage2GroupesOps, 'groupes');
+    await commitStage(stage3EntitiesOps, 'eleves');
+    await commitStage(stage4ChildrenOps, 'documents');
 
     // Sauvegarder le snapshot pour annulation éventuelle
     const existingParam = await fsGetDoc<{ id: string; importSnapshots?: ImportBatchSnapshot[] }>(
