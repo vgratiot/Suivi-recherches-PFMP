@@ -139,14 +139,14 @@ const FICHES_ENTRETIEN = [
     points: [
       'Imprimer 2 exemplaires de son CV et de la fiche de présentation des dates de stage.',
       'Se renseigner sur les réalisations et les machines/logiciels de l’entreprise.',
-      'Préparer quelques impressions ou photos de pièces modélisées en cours (portfolio CAO).',
+      'Préparer quelques impressions ou photos de vos réalisation en cours (portfolio).',
     ],
   },
   {
     titre: 'Pendant l’entretien : questions fréquentes',
     points: [
-      'Pourquoi avez-vous choisi la filière CAP MF ou Bac Pro MP3D ?',
-      'Quels logiciels de CAO/DAO avez-vous déjà utilisés au lycée ?',
+      'Pourquoi avez-vous choisi la filière CAP ..... ou Bac Pro ...... ?',
+      'Quels logiciels ou machines avez-vous déjà utilisés au lycée ?',
       'Quelles tâches souhaitez-vous découvrir pendant ce stage ?',
       'Êtes-vous autonome pour vos trajets aux horaires de l’entreprise ?',
     ],
