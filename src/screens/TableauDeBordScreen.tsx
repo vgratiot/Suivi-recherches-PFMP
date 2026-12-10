@@ -2,36 +2,48 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Calendar,
   ChevronDown,
   ChevronUp,
   Clock,
   FileWarning,
+  Save,
   Users,
+  X,
 } from 'lucide-react';
 import { FeuTricoloreBadge } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
+import { dataService } from '../services/dataService';
 import {
   daysBetween,
+  daysUntilDate,
   daysUntilStage,
   formatDateFR,
+  getEffectiveStageDateInfo,
   getFeuTricoloreEleve,
-  isClasseStageProche21Jours,
   isDemandeEnRetard10Jours,
+  isEleveStageProche21Jours,
 } from '../utils/helpers';
 
 export const TableauDeBordScreen: React.FC = () => {
   const {
     state,
+    currentUser,
     accessibleClasses,
     accessibleEleves,
     accessibleDocuments,
     accessibleDemandes,
+    refreshState,
     navigate,
+    notify,
   } = useApp();
 
   const [expandedClassId, setExpandedClassId] = useState<string | null>(
     accessibleClasses[0]?.id ?? null
   );
+  const [editingClasseDateId, setEditingClasseDateId] = useState<string | null>(null);
+  const [editingClasseDateVal, setEditingClasseDateVal] = useState('');
+  const [savingDate, setSavingDate] = useState(false);
 
   const activeEleves = useMemo(
     () => accessibleEleves.filter((e) => e.statut === 'actif'),
@@ -70,7 +82,7 @@ export const TableauDeBordScreen: React.FC = () => {
       const dems = accessibleDemandes.filter((d) => d.eleveId === el.id);
       if (dems.length > 0) return false;
       const cls = accessibleClasses.find((c) => c.id === el.classeId);
-      return isClasseStageProche21Jours(cls);
+      return isEleveStageProche21Jours(el, cls, state.groupes);
     });
 
     return {
@@ -84,7 +96,24 @@ export const TableauDeBordScreen: React.FC = () => {
       relancesEnRetard,
       alertesSansPiste21J,
     };
-  }, [activeEleves, accessibleDemandes, accessibleDocuments, accessibleClasses]);
+  }, [activeEleves, accessibleDemandes, accessibleDocuments, accessibleClasses, state.groupes]);
+
+  const canEditClassDate = Boolean(currentUser && currentUser.role !== 'eleve');
+
+  const handleSaveClassDate = async (classeId: string) => {
+    if (!currentUser) return;
+    setSavingDate(true);
+    try {
+      await dataService.updateClasse(classeId, { dateDebutStage: editingClasseDateVal }, currentUser.id);
+      await refreshState();
+      setEditingClasseDateId(null);
+      notify('Date de début de stage de la classe mise à jour.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Modification impossible.', 'error');
+    } finally {
+      setSavingDate(false);
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -209,15 +238,16 @@ export const TableauDeBordScreen: React.FC = () => {
               const total = elevesClasse.length || 1;
               const joursRestants = daysUntilStage(cls);
               const isExpanded = expandedClassId === cls.id;
+              const isEditingThisClassDate = editingClasseDateId === cls.id;
 
               return (
                 <div key={cls.id} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedClassId(isExpanded ? null : cls.id)}
-                    className="w-full px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 text-left hover:bg-slate-50/70 transition-colors"
-                  >
-                    <div>
+                  <div className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedClassId(isExpanded ? null : cls.id)}
+                      className="flex-1 text-left"
+                    >
                       <div className="flex items-center gap-3 flex-wrap">
                         <h3 className="text-base font-semibold text-[#17365D]">{cls.nom}</h3>
                         <span className="text-xs text-slate-500">
@@ -248,9 +278,9 @@ export const TableauDeBordScreen: React.FC = () => {
                           title={`Aucune demande : ${stats.rouge}`}
                         />
                       </div>
-                    </div>
+                    </button>
 
-                    <div className="flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
                         <span className="font-semibold text-emerald-700">{stats.vert} confirmé(s)</span>
                         <span className="text-slate-300 hidden sm:inline">|</span>
@@ -258,13 +288,66 @@ export const TableauDeBordScreen: React.FC = () => {
                         <span className="text-slate-300 hidden sm:inline">|</span>
                         <span className="font-semibold text-red-700">{stats.rouge} sans piste</span>
                       </div>
-                      {isExpanded ? (
-                        <ChevronUp className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
+                      {canEditClassDate && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingClasseDateId(isEditingThisClassDate ? null : cls.id);
+                            setEditingClasseDateVal(cls.dateDebutStage ?? '');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap"
+                          title="Modifier la date de début de stage de la classe"
+                        >
+                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Date stage</span>
+                        </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setExpandedClassId(isExpanded ? null : cls.id)}
+                        className="p-1 rounded-md text-slate-500 hover:bg-slate-100"
+                        aria-label={isExpanded ? `Réduire ${cls.nom}` : `Développer ${cls.nom}`}
+                      >
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        )}
+                      </button>
                     </div>
-                  </button>
+                  </div>
+                  {isEditingThisClassDate && (
+                    <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                      <label className="text-xs font-medium text-slate-700" htmlFor={`dash-cls-date-${cls.id}`}>
+                        Début de stage ({cls.nom}) :
+                      </label>
+                      <input
+                        id={`dash-cls-date-${cls.id}`}
+                        type="date"
+                        value={editingClasseDateVal}
+                        onChange={(e) => setEditingClasseDateVal(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingDate}
+                        onClick={() => handleSaveClassDate(cls.id)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#17365D] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Enregistrer</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingDate}
+                        onClick={() => setEditingClasseDateId(null)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Annuler</span>
+                      </button>
+                    </div>
+                  )}
 
                   {isExpanded && (
                     <div className="border-t border-slate-200">
@@ -385,14 +468,15 @@ export const TableauDeBordScreen: React.FC = () => {
 
           {metrics.alertesSansPiste21J.length === 0 ? (
             <p className="mt-4 text-sm text-slate-500">
-              Aucun élève sans demande dans les classes dont le stage débute sous 21 jours.
+              Aucun élève sans demande dont le stage débute sous 21 jours.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-slate-100 max-h-72 overflow-y-auto">
               {metrics.alertesSansPiste21J.map((el) => {
                 const u = state.utilisateurs.find((x) => x.id === el.utilisateurId);
                 const cls = state.classes.find((c) => c.id === el.classeId);
-                const jLeft = daysUntilStage(cls);
+                const stageInfo = getEffectiveStageDateInfo(el, cls, state.groupes);
+                const jLeft = daysUntilDate(stageInfo.date);
                 return (
                   <li key={el.id} className="py-2.5 flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -400,7 +484,16 @@ export const TableauDeBordScreen: React.FC = () => {
                         {u?.prenom} {u?.nom}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {cls?.nom} · Départ stage dans {jLeft} jour(s) · 0 demande enregistrée
+                        {cls?.nom}
+                        {stageInfo.source === 'groupe' ? ` (${stageInfo.groupeNom})` : ''}
+                        {stageInfo.source === 'eleve' ? ' (date élève)' : ''} · Départ stage le{' '}
+                        {formatDateFR(stageInfo.date)}
+                        {jLeft !== null
+                          ? jLeft >= 0
+                            ? ` (dans ${jLeft} jour(s))`
+                            : ` (il y a ${Math.abs(jLeft)} jour(s))`
+                          : ''}{' '}
+                        · 0 demande enregistrée
                       </p>
                     </div>
                     <button

@@ -579,6 +579,7 @@ class FirestoreDataService {
       dateNaissance: string;
       projetProfessionnel: string;
       professeurReferentId: string;
+      dateDebutStage?: string;
     },
     actorUserId: string
   ): Promise<Eleve> {
@@ -616,6 +617,7 @@ class FirestoreDataService {
     }
 
     const pronote = clip(payload.identifiantPronote, 60) || `PRN-${Math.floor(1000 + Math.random() * 9000)}`;
+    const customStageDate = clip(payload.dateDebutStage, 20);
     const newEleve: Eleve = {
       id: eleveId,
       utilisateurId,
@@ -628,6 +630,7 @@ class FirestoreDataService {
       projetProfessionnel: clip(payload.projetProfessionnel, 300),
       professeurReferentId: clip(payload.professeurReferentId, 128),
       statut: 'actif',
+      ...(customStageDate ? { dateDebutStage: customStageDate } : {}),
     };
 
     await fsSetDoc('eleves', eleveId, {
@@ -736,6 +739,8 @@ class FirestoreDataService {
       identifiantPronote:
         patch.identifiantPronote !== undefined ? clip(patch.identifiantPronote, 60) : eleve.identifiantPronote,
       dateNaissance: patch.dateNaissance !== undefined ? clip(patch.dateNaissance, 20) : eleve.dateNaissance,
+      dateDebutStage:
+        patch.dateDebutStage !== undefined ? clip(patch.dateDebutStage, 20) : eleve.dateDebutStage,
       projetProfessionnel:
         patch.projetProfessionnel !== undefined
           ? clip(patch.projetProfessionnel, 300)
@@ -747,10 +752,21 @@ class FirestoreDataService {
       updatedAt: serverTimestamp(),
     });
 
+    const stageDateUpdatedOnly =
+      patch.dateDebutStage !== undefined &&
+      patch.nom === undefined &&
+      patch.prenom === undefined &&
+      patch.email === undefined &&
+      patch.projetProfessionnel === undefined;
+
     await this.upsertJournalEntry(
       actorUserId,
       'GESTION_COMPTE',
-      `Mise à jour de la fiche de ${nextPrenom} ${nextNom || eleveId}.`
+      stageDateUpdatedOnly
+        ? patch.dateDebutStage?.trim()
+          ? `Modification de la date de début de stage de ${nextPrenom} ${nextNom || eleveId} (${clip(patch.dateDebutStage, 20)}).`
+          : `Réinitialisation de la date de début de stage de ${nextPrenom} ${nextNom || eleveId} (héritage groupe/classe).`
+        : `Mise à jour de la fiche de ${nextPrenom} ${nextNom || eleveId}.`
     );
   }
 
@@ -880,14 +896,26 @@ class FirestoreDataService {
     const cls = await fsGetDoc<Classe>('classes', classeId);
     if (!cls) throw new Error('Classe introuvable.');
     const nextNom = patch.nom !== undefined ? clip(patch.nom, 80) : cls.nom;
-    await fsUpdateDoc('classes', classeId, {
-      nom: nextNom,
-      niveau: patch.niveau ?? cls.niveau,
-      anneeScolaire: patch.anneeScolaire !== undefined ? clip(patch.anneeScolaire, 20) : cls.anneeScolaire,
-      dateDebutStage: patch.dateDebutStage !== undefined ? clip(patch.dateDebutStage, 20) : cls.dateDebutStage,
+    const updatePayload: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
-    });
-    await this.upsertJournalEntry(actorUserId, 'GESTION_CLASSE', `Modification de la classe ${nextNom}.`);
+    };
+    if (patch.nom !== undefined) updatePayload.nom = nextNom;
+    if (patch.niveau !== undefined) updatePayload.niveau = patch.niveau;
+    if (patch.anneeScolaire !== undefined) updatePayload.anneeScolaire = clip(patch.anneeScolaire, 20);
+    if (patch.dateDebutStage !== undefined) updatePayload.dateDebutStage = clip(patch.dateDebutStage, 20);
+    await fsUpdateDoc('classes', classeId, updatePayload);
+    const onlyDateChanged =
+      patch.dateDebutStage !== undefined &&
+      patch.nom === undefined &&
+      patch.niveau === undefined &&
+      patch.anneeScolaire === undefined;
+    await this.upsertJournalEntry(
+      actorUserId,
+      'GESTION_CLASSE',
+      onlyDateChanged
+        ? `Modification de la date de début de stage de la classe ${nextNom} (${clip(patch.dateDebutStage, 20) || 'non définie'}).`
+        : `Modification de la classe ${nextNom}.`
+    );
   }
 
   async deleteClasse(classeId: string, actorUserId: string): Promise<void> {
@@ -1198,10 +1226,12 @@ class FirestoreDataService {
     if (!cls) throw new Error('La classe parente du groupe n’existe pas.');
 
     const id = crypto.randomUUID();
+    const dateStage = clip(payload.dateDebutStage, 20);
     const created: Groupe = {
       id,
       nom: clip(payload.nom, 80),
       classeId: payload.classeId,
+      ...(dateStage ? { dateDebutStage: dateStage } : {}),
     };
     await fsSetDoc('groupes', id, {
       ...created,
@@ -1210,6 +1240,34 @@ class FirestoreDataService {
     });
     await this.upsertJournalEntry(actorUserId, 'GESTION_CLASSE', `Création du groupe ${created.nom}.`);
     return created;
+  }
+
+  async updateGroupe(groupeId: string, patch: Partial<Groupe>, actorUserId: string): Promise<void> {
+    const grp = await fsGetDoc<Groupe>('groupes', groupeId);
+    if (!grp) throw new Error('Groupe introuvable.');
+    if (patch.classeId !== undefined && patch.classeId !== grp.classeId) {
+      const cls = await fsGetDoc<Classe>('classes', patch.classeId);
+      if (!cls) throw new Error('La classe parente du groupe n’existe pas.');
+    }
+    const nextNom = patch.nom !== undefined ? clip(patch.nom, 80) : grp.nom;
+    const updatePayload: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (patch.nom !== undefined) updatePayload.nom = nextNom;
+    if (patch.classeId !== undefined) updatePayload.classeId = patch.classeId;
+    if (patch.dateDebutStage !== undefined) updatePayload.dateDebutStage = clip(patch.dateDebutStage, 20);
+    await fsUpdateDoc('groupes', groupeId, updatePayload);
+    const onlyDateChanged =
+      patch.dateDebutStage !== undefined && patch.nom === undefined && patch.classeId === undefined;
+    await this.upsertJournalEntry(
+      actorUserId,
+      'GESTION_CLASSE',
+      onlyDateChanged
+        ? patch.dateDebutStage?.trim()
+          ? `Modification de la date de début de stage du groupe ${nextNom} (${clip(patch.dateDebutStage, 20)}).`
+          : `Réinitialisation de la date de début de stage du groupe ${nextNom} (héritage de la classe).`
+        : `Modification du groupe ${nextNom}.`
+    );
   }
 
   async deleteGroupe(groupeId: string, actorUserId: string): Promise<void> {
@@ -2250,6 +2308,7 @@ class FirestoreDataService {
         id: grp.id,
         nom: clip(grp.nom, 80),
         classeId: grp.classeId,
+        dateDebutStage: grp.dateDebutStage !== undefined ? clip(grp.dateDebutStage, 20) : undefined,
       });
     }
 
@@ -2263,6 +2322,7 @@ class FirestoreDataService {
         groupeIds: (el.groupeIds ?? []).slice(0, 20),
         identifiantPronote: clip(el.identifiantPronote, 60),
         dateNaissance: clip(el.dateNaissance, 20),
+        dateDebutStage: el.dateDebutStage !== undefined ? clip(el.dateDebutStage, 20) : undefined,
         projetProfessionnel: clip(el.projetProfessionnel, 300),
         professeurReferentId: clip(el.professeurReferentId, 128),
         statut: el.statut,

@@ -56,6 +56,7 @@ export interface Groupe {
   id: string;
   nom: string;
   classeId: string;
+  dateDebutStage?: string; // Format YYYY-MM-DD (optionnel, surcharge la date de la classe)
 }
 
 export type StatutEleve = 'actif' | 'archive';
@@ -73,6 +74,7 @@ export interface Eleve {
   professeurReferentId: string;
   statut: StatutEleve;
   dateArchivage?: string;
+  dateDebutStage?: string; // Format YYYY-MM-DD (optionnel, surcharge groupe et classe)
 }
 
 export type TypeDocument = 'CV' | 'Lettre de motivation' | 'Document réponse';

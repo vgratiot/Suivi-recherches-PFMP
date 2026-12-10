@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   Download,
   Link2,
   Mail,
   Plus,
+  Save,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { ConfirmDeleteConfig, ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { InviteLinkModal, InviteTarget } from '../components/InviteLinkModal';
@@ -27,9 +30,16 @@ export const AdministrationScreen: React.FC = () => {
   const [clsAnnee, setClsAnnee] = useState('2026-2027');
   const [clsDateStage, setClsDateStage] = useState('2027-01-15');
 
-  // Création groupe
+  // Modification date stage classe
+  const [editingClasseDateId, setEditingClasseDateId] = useState<string | null>(null);
+  const [editingClasseDateVal, setEditingClasseDateVal] = useState('');
+
+  // Création & modification groupe
   const [grpNom, setGrpNom] = useState('');
   const [grpClasseId, setGrpClasseId] = useState(state.classes[0]?.id ?? '');
+  const [grpDateStage, setGrpDateStage] = useState('');
+  const [editingGroupeDateId, setEditingGroupeDateId] = useState<string | null>(null);
+  const [editingGroupeDateVal, setEditingGroupeDateVal] = useState('');
 
   // Création / préinscription utilisateur
   const [usrNom, setUsrNom] = useState('');
@@ -141,6 +151,20 @@ export const AdministrationScreen: React.FC = () => {
     });
   };
 
+  const handleSaveClasseDate = async (classeId: string) => {
+    setBusy(true);
+    try {
+      await dataService.updateClasse(classeId, { dateDebutStage: editingClasseDateVal }, currentUser.id);
+      await refreshState();
+      setEditingClasseDateId(null);
+      notify('Date de début de stage de la classe mise à jour.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur lors de la mise à jour.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCreateGroupe = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetClasseId = grpClasseId || state.classes[0]?.id;
@@ -150,12 +174,39 @@ export const AdministrationScreen: React.FC = () => {
     }
     setBusy(true);
     try {
-      await dataService.createGroupe({ nom: grpNom.trim(), classeId: targetClasseId }, currentUser.id);
+      await dataService.createGroupe(
+        {
+          nom: grpNom.trim(),
+          classeId: targetClasseId,
+          ...(grpDateStage ? { dateDebutStage: grpDateStage } : {}),
+        },
+        currentUser.id
+      );
       await refreshState();
       setGrpNom('');
+      setGrpDateStage('');
       notify('Groupe créé.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erreur lors de la création du groupe.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveGroupeDate = async (groupeId: string, nextDate: string) => {
+    setBusy(true);
+    try {
+      await dataService.updateGroupe(groupeId, { dateDebutStage: nextDate }, currentUser.id);
+      await refreshState();
+      setEditingGroupeDateId(null);
+      notify(
+        nextDate
+          ? 'Date de début de stage du groupe mise à jour.'
+          : 'Le groupe hérite désormais de la date de sa classe.',
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur lors de la mise à jour.', 'error');
     } finally {
       setBusy(false);
     }
@@ -347,40 +398,88 @@ export const AdministrationScreen: React.FC = () => {
               <ul className="divide-y divide-slate-100">
                 {state.classes.map((cls) => {
                   const count = state.eleves.filter((e) => e.classeId === cls.id).length;
+                  const isEditingDate = editingClasseDateId === cls.id;
                   return (
-                    <li key={cls.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">{cls.nom}</p>
-                        <p className="text-xs text-slate-500 tabular-nums">
-                          {cls.niveau} · {cls.anneeScolaire} · Début stage : {formatDateFR(cls.dateDebutStage)} · {count} élève(s)
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-end gap-2">
-                        {count > 0 ? (
+                    <li key={cls.id} className="py-3 space-y-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">{cls.nom}</p>
+                          <p className="text-xs text-slate-500 tabular-nums">
+                            {cls.niveau} · {cls.anneeScolaire} · Début stage :{' '}
+                            <span className="font-medium text-slate-700">{formatDateFR(cls.dateDebutStage)}</span> · {count} élève(s)
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => navigate('eleves')}
-                            className="text-xs font-medium text-[#2E75B6] hover:underline whitespace-nowrap"
-                            title="Déplacez d'abord les élèves avant de supprimer cette classe"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingClasseDateId(cls.id);
+                              setEditingClasseDateVal(cls.dateDebutStage ?? '');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
                           >
-                            Déplacer les élèves
+                            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Modifier date</span>
                           </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => requestDeleteClasse(cls.id)}
-                          className="p-1.5 rounded text-red-600 hover:bg-red-50 disabled:opacity-50"
-                          title={
-                            isAdmin && count > 0
-                              ? 'Supprimer la classe et ses élèves (avec confirmation)'
-                              : 'Supprimer la classe'
-                          }
-                          aria-label={`Supprimer ${cls.nom}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                          {count > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate('eleves')}
+                              className="text-xs font-medium text-[#2E75B6] hover:underline whitespace-nowrap"
+                              title="Déplacez d'abord les élèves avant de supprimer cette classe"
+                            >
+                              Déplacer les élèves
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => requestDeleteClasse(cls.id)}
+                            className="p-1.5 rounded text-red-600 hover:bg-red-50 disabled:opacity-50"
+                            title={
+                              isAdmin && count > 0
+                                ? 'Supprimer la classe et ses élèves (avec confirmation)'
+                                : 'Supprimer la classe'
+                            }
+                            aria-label={`Supprimer ${cls.nom}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
+                      {isEditingDate && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                          <label className="text-xs font-medium text-slate-700" htmlFor={`cls-date-${cls.id}`}>
+                            Nouveau début de stage :
+                          </label>
+                          <input
+                            id={`cls-date-${cls.id}`}
+                            type="date"
+                            value={editingClasseDateVal}
+                            onChange={(e) => setEditingClasseDateVal(e.target.value)}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleSaveClasseDate(cls.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#17365D] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                          >
+                            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Enregistrer</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setEditingClasseDateId(null)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Annuler</span>
+                          </button>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -437,24 +536,92 @@ export const AdministrationScreen: React.FC = () => {
             {state.groupes.length === 0 ? (
               <p className="text-xs text-slate-500 py-2">Aucun groupe pédagogique défini.</p>
             ) : (
-              <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+              <ul className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
                 {state.groupes.map((g) => {
                   const cls = state.classes.find((c) => c.id === g.classeId);
+                  const isEditingGrpDate = editingGroupeDateId === g.id;
+                  const hasCustomDate = Boolean(g.dateDebutStage?.trim());
                   return (
-                    <li key={g.id} className="py-2.5 flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium text-slate-900">{g.nom}</p>
-                        <p className="text-xs text-slate-500">{cls?.nom ?? '—'}</p>
+                    <li key={g.id} className="py-2.5 space-y-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">{g.nom}</p>
+                          <p className="text-xs text-slate-500 tabular-nums">
+                            {cls?.nom ?? '—'} ·{' '}
+                            {hasCustomDate ? (
+                              <span className="font-medium text-[#17365D]">
+                                Début stage : {formatDateFR(g.dateDebutStage)} (spécifique)
+                              </span>
+                            ) : (
+                              <span>
+                                Hérite de la classe ({formatDateFR(cls?.dateDebutStage)})
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingGroupeDateId(g.id);
+                              setEditingGroupeDateVal(g.dateDebutStage || cls?.dateDebutStage || '');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
+                          >
+                            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Modifier date</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteGroupe(g.id)}
+                            className="p-1.5 rounded text-red-600 hover:bg-red-50 disabled:opacity-50"
+                            aria-label={`Supprimer ${g.nom}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleDeleteGroupe(g.id)}
-                        className="p-1.5 rounded text-red-600 hover:bg-red-50 disabled:opacity-50"
-                        aria-label={`Supprimer ${g.nom}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      {isEditingGrpDate && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                          <input
+                            type="date"
+                            value={editingGroupeDateVal}
+                            onChange={(e) => setEditingGroupeDateVal(e.target.value)}
+                            aria-label={`Date de début de stage pour ${g.nom}`}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy || !editingGroupeDateVal}
+                            onClick={() => handleSaveGroupeDate(g.id, editingGroupeDateVal)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#17365D] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                          >
+                            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Enregistrer</span>
+                          </button>
+                          {hasCustomDate && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleSaveGroupeDate(g.id, '')}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                            >
+                              Hériter de la classe
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setEditingGroupeDateId(null)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Annuler</span>
+                          </button>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -484,6 +651,18 @@ export const AdministrationScreen: React.FC = () => {
                     </option>
                   ))}
                 </select>
+                <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center gap-2">
+                  <label className="text-xs text-slate-600 whitespace-nowrap" htmlFor="new-grp-stage-date">
+                    Début de stage spécifique (optionnel) :
+                  </label>
+                  <input
+                    id="new-grp-stage-date"
+                    type="date"
+                    value={grpDateStage}
+                    onChange={(e) => setGrpDateStage(e.target.value)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                  />
+                </div>
               </div>
               <button
                 type="submit"

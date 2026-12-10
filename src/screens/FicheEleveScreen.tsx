@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRightLeft,
   Building2,
+  Calendar,
   CheckCircle2,
   Download,
   FileUp,
@@ -31,8 +32,10 @@ import { useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
 import { MoyenContact, StatutDemande, TypeDocument } from '../types';
 import {
+  daysUntilDate,
   formatBytes,
   formatDateFR,
+  getEffectiveStageDateInfo,
   getFeuTricoloreEleve,
   isDemandeEnRetard10Jours,
 } from '../utils/helpers';
@@ -68,6 +71,8 @@ export const FicheEleveScreen: React.FC = () => {
   const [projetDraft, setProjetDraft] = useState('');
   const [editingEmail, setEditingEmail] = useState(false);
   const [emailDraft, setEmailDraft] = useState('');
+  const [editingStageDate, setEditingStageDate] = useState(false);
+  const [stageDateDraft, setStageDateDraft] = useState('');
   const [busyAction, setBusyAction] = useState(false);
   const [inviteTarget, setInviteTarget] = useState<InviteTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteConfig | null>(null);
@@ -147,6 +152,27 @@ export const FicheEleveScreen: React.FC = () => {
   const canReviewDocs =
     currentUser.role === 'professeur' || currentUser.role === 'coordinateur' || currentUser.role === 'admin';
   const displayedEmail = eleve.ownerEmail || user.email || '';
+  const stageInfo = getEffectiveStageDateInfo(eleve, classe, state.groupes);
+  const stageDaysLeft = daysUntilDate(stageInfo.date);
+
+  const handleSaveStageDate = async (nextDate: string) => {
+    setBusyAction(true);
+    try {
+      await dataService.updateEleve(eleve.id, { dateDebutStage: nextDate }, currentUser.id);
+      await refreshState();
+      setEditingStageDate(false);
+      notify(
+        nextDate
+          ? `Date de début de stage personnalisée enregistrée (${formatDateFR(nextDate)}).`
+          : 'Date personnalisée supprimée : l’élève hérite désormais de son groupe/classe.',
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur lors de la mise à jour de la date.', 'error');
+    } finally {
+      setBusyAction(false);
+    }
+  };
 
   const handleSaveProjet = async () => {
     setBusyAction(true);
@@ -493,9 +519,92 @@ export const FicheEleveScreen: React.FC = () => {
           <p className="text-xs text-slate-600 mt-0.5">
             {groupes.map((g) => g.nom).join(', ') || 'Aucun groupe attribué'}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            Début de stage : {formatDateFR(classe?.dateDebutStage)}
-          </p>
+
+          <div className="mt-3 pt-2.5 border-t border-slate-100">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500 inline-flex items-center gap-1">
+                <Calendar className="h-3 w-3" aria-hidden="true" />
+                Début de stage
+              </span>
+              {canManageClass && !editingStageDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStageDateDraft(eleve.dateDebutStage || stageInfo.date || '');
+                    setEditingStageDate(true);
+                  }}
+                  className="text-xs font-medium text-[#2E75B6] hover:underline"
+                >
+                  Modifier
+                </button>
+              )}
+            </div>
+
+            {editingStageDate ? (
+              <div className="mt-1.5 space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={stageDateDraft}
+                    onChange={(e) => setStageDateDraft(e.target.value)}
+                    aria-label="Date de début de stage de l'élève"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={busyAction || !stageDateDraft}
+                    onClick={() => handleSaveStageDate(stageDateDraft)}
+                    className="rounded-lg bg-[#17365D] p-1.5 text-white hover:bg-[#1E4473] disabled:opacity-50"
+                    aria-label="Enregistrer la date de début de stage"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingStageDate(false)}
+                    className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
+                    aria-label="Annuler"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {eleve.dateDebutStage && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => handleSaveStageDate('')}
+                    className="text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline disabled:opacity-50"
+                  >
+                    Réinitialiser (hériter du groupe/classe)
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-semibold text-slate-800 tabular-nums">
+                  {formatDateFR(stageInfo.date)}
+                </span>
+                {stageDaysLeft !== null && (
+                  <span className={stageDaysLeft <= 21 ? 'font-semibold text-red-700' : 'text-slate-500'}>
+                    (J{stageDaysLeft >= 0 ? `-${stageDaysLeft}` : `+${Math.abs(stageDaysLeft)}`})
+                  </span>
+                )}
+                {stageInfo.source === 'eleve' && (
+                  <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 border border-amber-200">
+                    Spécifique élève
+                  </span>
+                )}
+                {stageInfo.source === 'groupe' && (
+                  <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 border border-sky-200">
+                    Groupe : {stageInfo.groupeNom}
+                  </span>
+                )}
+                {stageInfo.source === 'classe' && (
+                  <span className="text-[11px] text-slate-500">(classe)</span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div>

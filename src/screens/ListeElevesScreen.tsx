@@ -10,6 +10,8 @@ import {
   buildElevesExportRows,
   exportElevesCSV,
   exportElevesPDF,
+  formatDateFR,
+  getEffectiveStageDateInfo,
   getFeuTricoloreEleve,
 } from '../utils/helpers';
 
@@ -41,6 +43,7 @@ export const ListeElevesScreen: React.FC = () => {
   const [newDob, setNewDob] = useState('2009-05-15');
   const [newClasseId, setNewClasseId] = useState(accessibleClasses[0]?.id ?? '');
   const [newGroupeId, setNewGroupeId] = useState('');
+  const [newDateDebutStage, setNewDateDebutStage] = useState('');
   const [newProjet, setNewProjet] = useState('');
   const [newReferentId, setNewReferentId] = useState(
     state.utilisateurs.find((u) => u.role === 'professeur')?.id ?? currentUser?.id ?? ''
@@ -154,6 +157,7 @@ export const ListeElevesScreen: React.FC = () => {
           groupeIds: newGroupeId ? [newGroupeId] : [],
           identifiantPronote: newPronote,
           dateNaissance: newDob,
+          dateDebutStage: newDateDebutStage || undefined,
           projetProfessionnel: newProjet || 'Dessinateur industriel',
           professeurReferentId: newReferentId,
         },
@@ -165,6 +169,7 @@ export const ListeElevesScreen: React.FC = () => {
       setNewPrenom('');
       setNewEmail('');
       setNewPronote('');
+      setNewDateDebutStage('');
       setNewProjet('');
       notify('Élève créé avec succès.', 'success');
       if (trimmedEmail && openInviteAfterCreate) {
@@ -346,6 +351,7 @@ export const ListeElevesScreen: React.FC = () => {
                 const studentEmail = el.ownerEmail || u?.email || '';
                 const canSendInvite =
                   currentUser && currentUser.role !== 'eleve' && Boolean(studentEmail) && !el.ownerUid;
+                const stageInfo = getEffectiveStageDateInfo(el, cls, state.groupes);
 
                 return (
                   <div key={el.id} className="p-4 space-y-3">
@@ -360,6 +366,11 @@ export const ListeElevesScreen: React.FC = () => {
                         <p className="text-xs text-slate-500">
                           {cls?.nom ?? '—'} {grps.length > 0 ? `· ${grps.map((g) => g.nom).join(', ')}` : ''}
                         </p>
+                        {(stageInfo.source === 'eleve' || stageInfo.source === 'groupe') && (
+                          <p className="text-[11px] font-medium text-[#17365D] mt-0.5 tabular-nums">
+                            Stage : {formatDateFR(stageInfo.date)} ({stageInfo.source === 'eleve' ? 'date élève' : stageInfo.groupeNom})
+                          </p>
+                        )}
                       </div>
                       <FeuTricoloreBadge feu={feu} compact />
                     </div>
@@ -471,6 +482,7 @@ export const ListeElevesScreen: React.FC = () => {
                     const studentEmail = el.ownerEmail || u?.email || '';
                     const canSendInvite =
                       currentUser && currentUser.role !== 'eleve' && Boolean(studentEmail) && !el.ownerUid;
+                    const stageInfo = getEffectiveStageDateInfo(el, cls, state.groupes);
 
                     return (
                       <tr key={el.id} className="hover:bg-slate-50/80 transition-colors">
@@ -495,6 +507,11 @@ export const ListeElevesScreen: React.FC = () => {
                           <div className="text-xs text-slate-500">
                             {grps.map((g) => g.nom).join(', ') || 'Aucun groupe'}
                           </div>
+                          {(stageInfo.source === 'eleve' || stageInfo.source === 'groupe') && (
+                            <div className="text-[11px] font-medium text-[#17365D] tabular-nums">
+                              Stage : {formatDateFR(stageInfo.date)} ({stageInfo.source === 'eleve' ? 'élève' : stageInfo.groupeNom})
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <FeuTricoloreBadge feu={feu} />
@@ -723,6 +740,18 @@ export const ListeElevesScreen: React.FC = () => {
                     <span>Générer le lien de création de compte juste après l’ajout</span>
                   </label>
                 )}
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Date de début de stage personnalisée (optionnel — sinon hérite du groupe/classe)
+                </label>
+                <input
+                  type="date"
+                  value={newDateDebutStage}
+                  onChange={(e) => setNewDateDebutStage(e.target.value)}
+                  className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
               </div>
 
               <div className="min-w-0">

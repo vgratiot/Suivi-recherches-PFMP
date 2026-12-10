@@ -49,15 +49,76 @@ export function isDemandeEnRetard10Jours(demande: DemandeStage): boolean {
   return daysBetween(demande.dateEnvoi, new Date()) >= 10;
 }
 
+export type StageDateSource = 'eleve' | 'groupe' | 'classe' | 'aucune';
+
+export interface EffectiveStageDateInfo {
+  date: string;
+  source: StageDateSource;
+  groupeNom?: string;
+}
+
+export function getEffectiveStageDateInfo(
+  eleve?: Eleve,
+  classe?: Classe,
+  groupes: Groupe[] = []
+): EffectiveStageDateInfo {
+  const eleveDate = eleve?.dateDebutStage?.trim();
+  if (eleveDate) {
+    return { date: eleveDate, source: 'eleve' };
+  }
+
+  if (eleve && eleve.groupeIds.length > 0) {
+    const groupesAvecDate = groupes
+      .filter((g) => eleve.groupeIds.includes(g.id) && Boolean(g.dateDebutStage?.trim()))
+      .sort((a, b) => (a.dateDebutStage ?? '').localeCompare(b.dateDebutStage ?? ''));
+    if (groupesAvecDate.length > 0 && groupesAvecDate[0].dateDebutStage) {
+      return {
+        date: groupesAvecDate[0].dateDebutStage.trim(),
+        source: 'groupe',
+        groupeNom: groupesAvecDate[0].nom,
+      };
+    }
+  }
+
+  const classeDate = classe?.dateDebutStage?.trim();
+  if (classeDate) {
+    return { date: classeDate, source: 'classe' };
+  }
+
+  return { date: '', source: 'aucune' };
+}
+
+export function getEffectiveStageDate(
+  eleve?: Eleve,
+  classe?: Classe,
+  groupes: Groupe[] = []
+): string {
+  return getEffectiveStageDateInfo(eleve, classe, groupes).date;
+}
+
+export function daysUntilDate(dateStr?: string): number | null {
+  const clean = (dateStr ?? '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+  return daysBetween(new Date().toISOString().slice(0, 10), new Date(clean + 'T00:00:00'));
+}
+
+export function isEleveStageProche21Jours(
+  eleve?: Eleve,
+  classe?: Classe,
+  groupes: Groupe[] = []
+): boolean {
+  const date = getEffectiveStageDate(eleve, classe, groupes);
+  const daysLeft = daysUntilDate(date);
+  return daysLeft !== null && daysLeft <= 21;
+}
+
 export function isClasseStageProche21Jours(classe?: Classe): boolean {
-  if (!classe?.dateDebutStage) return false;
-  const daysLeft = daysBetween(new Date().toISOString().slice(0, 10), new Date(classe.dateDebutStage + 'T00:00:00'));
-  return daysLeft <= 21;
+  const daysLeft = daysUntilDate(classe?.dateDebutStage);
+  return daysLeft !== null && daysLeft <= 21;
 }
 
 export function daysUntilStage(classe?: Classe): number | null {
-  if (!classe?.dateDebutStage) return null;
-  return daysBetween(new Date().toISOString().slice(0, 10), new Date(classe.dateDebutStage + 'T00:00:00'));
+  return daysUntilDate(classe?.dateDebutStage);
 }
 
 export function getFeuTricoloreEleve(demandesEleve: DemandeStage[]): FeuTricolore {
