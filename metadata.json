@@ -1,0 +1,6 @@
+{
+  "name": "Suivi des Stages – LPO Jules Verne",
+  "description": "Application de suivi des documents de recherche de stage et des candidatures pour les élèves de CAP et Bac Pro du LPO Jules Verne (filière dessinateur industriel).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

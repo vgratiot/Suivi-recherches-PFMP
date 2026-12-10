@@ -1,0 +1,509 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // PRIMITIVES & IDENTITY HELPERS
+    // =========================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email.lower() == 'vgratiot@gmail.com';
+    }
+
+    function hasSignedInEmail() {
+      return isSignedIn() && request.auth.token.email is string;
+    }
+
+    function userDocExists() {
+      return hasSignedInEmail() && exists(/databases/$(database)/documents/utilisateurs/$(request.auth.uid));
+    }
+
+    function myUserData() {
+      return get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isBootstrappedAdmin() || (userDocExists() && myUserData().statut == 'actif');
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (userDocExists() && myUserData().statut == 'actif' && myUserData().role == 'admin');
+    }
+
+    function isCoordinateur() {
+      return isAdmin() || (userDocExists() && myUserData().statut == 'actif' && myUserData().role == 'coordinateur');
+    }
+
+    function isProfesseur() {
+      return isCoordinateur() || (userDocExists() && myUserData().statut == 'actif' && myUserData().role == 'professeur');
+    }
+
+    function myPreinscriptionKey() {
+      return request.auth.token.email.lower().replace('@', '_at_').replace('\\.', '_dot_').replace('[^a-zA-Z0-9_\\-]', '_');
+    }
+
+    function isEleveRecordOwner(data) {
+      return isActiveUser() && (
+        data.ownerUid == request.auth.uid ||
+        (myUserData().eleveId is string && myUserData().eleveId.size() > 0 && data.id == myUserData().eleveId) ||
+        (data.ownerEmail is string && data.ownerEmail.size() > 0 && data.ownerEmail.lower() == request.auth.token.email.lower())
+      );
+    }
+
+    function isEleveChildOwner(data) {
+      return isActiveUser() && (
+        data.ownerUid == request.auth.uid ||
+        (myUserData().eleveId is string && myUserData().eleveId.size() > 0 && data.eleveId == myUserData().eleveId) ||
+        (data.ownerEmail is string && data.ownerEmail.size() > 0 && data.ownerEmail.lower() == request.auth.token.email.lower())
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isStrList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    function hasCreatedTimestamps(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function hasUpdatedTimestamps(data) {
+      return data.createdAt == existing().createdAt && data.updatedAt == request.time;
+    }
+
+    // =========================================================
+    // ENTITY VALIDATION BLUEPRINTS
+    // =========================================================
+    function isValidUtilisateur(data) {
+      return data.keys().hasAll(['id', 'identifiant', 'role', 'nom', 'prenom', 'email', 'statut', 'modeAuthentification', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'uid', 'identifiant', 'role', 'nom', 'prenom', 'email', 'statut', 'modeAuthentification', 'classeIdsGerees', 'eleveId', 'inviteToken', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isOptStr(data, 'uid', 128) &&
+        isStr(data.identifiant, 1, 100) &&
+        data.role in ['eleve', 'professeur', 'coordinateur', 'admin'] &&
+        isStr(data.nom, 1, 100) &&
+        isStr(data.prenom, 1, 100) &&
+        isStr(data.email, 0, 200) &&
+        data.statut in ['actif', 'inactif'] &&
+        data.modeAuthentification in ['local', 'ENT', 'google'] &&
+        (!('classeIdsGerees' in data) || isStrList(data.classeIdsGerees, 30)) &&
+        isOptStr(data, 'eleveId', 128) &&
+        isOptStr(data, 'inviteToken', 128);
+    }
+
+    function isValidPreinscription(data) {
+      return data.keys().hasAll(['id', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'email', 'role', 'nom', 'prenom', 'eleveId', 'classeIdsGerees', 'inviteToken', 'inviteSentAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStr(data.email, 3, 200) &&
+        data.role in ['eleve', 'professeur', 'coordinateur', 'admin'] &&
+        isOptStr(data, 'nom', 100) &&
+        isOptStr(data, 'prenom', 100) &&
+        isOptStr(data, 'eleveId', 128) &&
+        (!('classeIdsGerees' in data) || isStrList(data.classeIdsGerees, 30)) &&
+        isOptStr(data, 'inviteToken', 128) &&
+        isOptStr(data, 'inviteSentAt', 40);
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll(['id', 'email', 'role', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'email', 'role', 'nom', 'prenom', 'eleveId', 'classeIdsGerees', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStr(data.email, 3, 200) &&
+        data.role in ['eleve', 'professeur', 'coordinateur', 'admin'] &&
+        isOptStr(data, 'nom', 100) &&
+        isOptStr(data, 'prenom', 100) &&
+        isOptStr(data, 'eleveId', 128) &&
+        (!('classeIdsGerees' in data) || isStrList(data.classeIdsGerees, 30)) &&
+        isStr(data.createdBy, 1, 128);
+    }
+
+    function isValidClasse(data) {
+      return data.keys().hasAll(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStr(data.nom, 1, 80) &&
+        data.niveau in ['CAP', 'Bac Pro'] &&
+        isStr(data.anneeScolaire, 4, 20) &&
+        isStr(data.dateDebutStage, 0, 20);
+    }
+
+    function isValidGroupe(data) {
+      return data.keys().hasAll(['id', 'nom', 'classeId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nom', 'classeId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStr(data.nom, 1, 80) &&
+        isValidId(data.classeId);
+    }
+
+    function isValidEleve(data) {
+      return data.keys().hasAll(['id', 'utilisateurId', 'ownerUid', 'ownerEmail', 'classeId', 'groupeIds', 'identifiantPronote', 'dateNaissance', 'projetProfessionnel', 'professeurReferentId', 'statut', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'utilisateurId', 'ownerUid', 'ownerEmail', 'classeId', 'groupeIds', 'identifiantPronote', 'dateNaissance', 'projetProfessionnel', 'professeurReferentId', 'statut', 'dateArchivage', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStr(data.utilisateurId, 1, 128) &&
+        isStr(data.ownerUid, 0, 128) &&
+        isStr(data.ownerEmail, 0, 200) &&
+        isValidId(data.classeId) &&
+        isStrList(data.groupeIds, 20) &&
+        isStr(data.identifiantPronote, 0, 60) &&
+        isStr(data.dateNaissance, 0, 20) &&
+        isStr(data.projetProfessionnel, 0, 300) &&
+        isStr(data.professeurReferentId, 0, 128) &&
+        data.statut in ['actif', 'archive'] &&
+        isOptStr(data, 'dateArchivage', 30);
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'type', 'statut', 'version', 'nomFichier', 'commentaire', 'dateDepot', 'historiqueVersions', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'type', 'statut', 'version', 'nomFichier', 'fileKey', 'mimeType', 'taille', 'commentaire', 'dateDepot', 'historiqueVersions', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.eleveId) &&
+        isStr(data.ownerUid, 0, 128) &&
+        isStr(data.ownerEmail, 0, 200) &&
+        data.type in ['CV', 'Lettre de motivation', 'Document réponse'] &&
+        data.statut in ['À produire', 'Déposé', 'À corriger', 'Validé'] &&
+        data.version is number && data.version >= 0 && data.version <= 500 &&
+        isStr(data.nomFichier, 0, 255) &&
+        isOptStr(data, 'fileKey', 128) &&
+        isOptStr(data, 'mimeType', 120) &&
+        (!('taille' in data) || (data.taille is number && data.taille >= 0 && data.taille <= 800000)) &&
+        isStr(data.commentaire, 0, 1000) &&
+        isStr(data.dateDepot, 0, 30) &&
+        isMapList(data.historiqueVersions, 50);
+    }
+
+    function isValidFichier(data) {
+      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'fileName', 'mimeType', 'size', 'base64', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'fileName', 'mimeType', 'size', 'base64', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.eleveId) &&
+        isStr(data.ownerUid, 0, 128) &&
+        isStr(data.ownerEmail, 0, 200) &&
+        isStr(data.fileName, 1, 255) &&
+        isStr(data.mimeType, 0, 120) &&
+        data.size is number && data.size >= 0 && data.size <= 750000 &&
+        isStr(data.base64, 1, 980000);
+    }
+
+    function isValidDemande(data) {
+      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'entrepriseNom', 'entrepriseCommune', 'entrepriseContact', 'statut', 'dateEnvoi', 'dateRelance', 'resultat', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'entrepriseNom', 'entrepriseCommune', 'entrepriseContact', 'statut', 'dateEnvoi', 'dateRelance', 'moyenUtilise', 'dateEntretien', 'resultat', 'historiqueEchanges', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.eleveId) &&
+        isStr(data.ownerUid, 0, 128) &&
+        isStr(data.ownerEmail, 0, 200) &&
+        isStr(data.entrepriseNom, 1, 160) &&
+        isStr(data.entrepriseCommune, 1, 120) &&
+        isStr(data.entrepriseContact, 0, 160) &&
+        data.statut in ['À contacter', 'Candidature envoyée', 'Relance à faire', 'Entretien', 'Accord obtenu', 'Refus', 'Stage confirmé'] &&
+        isStr(data.dateEnvoi, 0, 20) &&
+        isStr(data.dateRelance, 0, 20) &&
+        (!('moyenUtilise' in data) || data.moyenUtilise in ['Email', 'Téléphone', 'Sur place', 'Courrier']) &&
+        isOptStr(data, 'dateEntretien', 20) &&
+        isStr(data.resultat, 0, 1000) &&
+        (!('historiqueEchanges' in data) || isMapList(data.historiqueEchanges, 50));
+    }
+
+    function isValidHistoriqueClasse(data) {
+      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'ancienneClasseId', 'nouvelleClasseId', 'dateEffet', 'auteur', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'ancienneClasseId', 'nouvelleClasseId', 'dateEffet', 'auteur', 'commentaire', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.eleveId) &&
+        isStr(data.ownerUid, 0, 128) &&
+        isStr(data.ownerEmail, 0, 200) &&
+        isStr(data.ancienneClasseId, 1, 128) &&
+        isStr(data.nouvelleClasseId, 1, 128) &&
+        isStr(data.dateEffet, 1, 20) &&
+        isStr(data.auteur, 1, 160) &&
+        isOptStr(data, 'commentaire', 500);
+    }
+
+    function isValidJournal(data) {
+      return data.keys().hasAll(['id', 'utilisateurId', 'action', 'date', 'details', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'utilisateurId', 'action', 'date', 'details', 'importBatchId', 'annule', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStr(data.utilisateurId, 1, 128) &&
+        isStr(data.action, 1, 60) &&
+        isStr(data.date, 1, 40) &&
+        isStr(data.details, 1, 1000) &&
+        isOptStr(data, 'importBatchId', 128) &&
+        (!('annule' in data) || data.annule is bool);
+    }
+
+    function isValidParametre(data) {
+      return data.keys().hasAll(['id', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'importMapping', 'importSnapshots', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        (!('importMapping' in data) || data.importMapping is map) &&
+        (!('importSnapshots' in data) || isMapList(data.importSnapshots, 50));
+    }
+
+    // =========================================================
+    // COLLECTION RULES
+    // =========================================================
+
+    // 1. Utilisateurs
+    match /utilisateurs/{utilisateurId} {
+      allow get: if isValidId(utilisateurId) && (
+        (hasSignedInEmail() && utilisateurId == request.auth.uid) ||
+        isProfesseur() ||
+        (isActiveUser() && existing().role in ['professeur', 'coordinateur', 'admin'])
+      );
+      allow list: if isProfesseur() || (hasSignedInEmail() && resource.data.uid == request.auth.uid);
+
+      allow create: if hasSignedInEmail() && isValidId(utilisateurId) && isValidUtilisateur(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == utilisateurId && (
+        isAdmin() ||
+        (isCoordinateur() && incoming().role in ['eleve', 'professeur', 'coordinateur']) ||
+        (isProfesseur() && incoming().role == 'eleve') ||
+        (isVerifiedUser() && utilisateurId == request.auth.uid && isBootstrappedAdmin() && incoming().role == 'admin' && incoming().statut == 'actif' && incoming().uid == request.auth.uid && incoming().email.lower() == request.auth.token.email.lower()) ||
+        (isVerifiedUser() && utilisateurId == request.auth.uid && incoming().uid == request.auth.uid && incoming().email.lower() == request.auth.token.email.lower() && (
+          (
+            exists(/databases/$(database)/documents/preinscriptions/$(myPreinscriptionKey())) &&
+            get(/databases/$(database)/documents/preinscriptions/$(myPreinscriptionKey())).data.email.lower() == request.auth.token.email.lower() &&
+            incoming().role == get(/databases/$(database)/documents/preinscriptions/$(myPreinscriptionKey())).data.role &&
+            (!('eleveId' in incoming()) || ('eleveId' in get(/databases/$(database)/documents/preinscriptions/$(myPreinscriptionKey())).data && incoming().eleveId == get(/databases/$(database)/documents/preinscriptions/$(myPreinscriptionKey())).data.eleveId)) &&
+            incoming().statut == 'actif'
+          ) || (
+            !exists(/databases/$(database)/documents/preinscriptions/$(myPreinscriptionKey())) &&
+            !('eleveId' in incoming()) &&
+            incoming().role == 'eleve' &&
+            incoming().statut == 'inactif'
+          )
+        )) ||
+        (
+          utilisateurId == request.auth.uid &&
+          incoming().uid == request.auth.uid &&
+          incoming().email.lower() == request.auth.token.email.lower() &&
+          'inviteToken' in incoming() &&
+          isValidId(incoming().inviteToken) &&
+          exists(/databases/$(database)/documents/invitations/$(incoming().inviteToken)) &&
+          get(/databases/$(database)/documents/invitations/$(incoming().inviteToken)).data.email.lower() == request.auth.token.email.lower() &&
+          incoming().role == get(/databases/$(database)/documents/invitations/$(incoming().inviteToken)).data.role &&
+          (!('eleveId' in incoming()) || ('eleveId' in get(/databases/$(database)/documents/invitations/$(incoming().inviteToken)).data && incoming().eleveId == get(/databases/$(database)/documents/invitations/$(incoming().inviteToken)).data.eleveId)) &&
+          incoming().statut == 'actif'
+        )
+      );
+
+      allow update: if hasSignedInEmail() && isValidId(utilisateurId) && isValidUtilisateur(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
+        isAdmin() ||
+        (isCoordinateur() && incoming().role != 'admin' && existing().role != 'admin') ||
+        (isProfesseur() && existing().role == 'eleve' && incoming().role == 'eleve') ||
+        (utilisateurId == request.auth.uid && incoming().role == existing().role && incoming().statut == existing().statut && incoming().uid == existing().uid && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'prenom', 'updatedAt']))
+      );
+
+      allow delete: if isValidId(utilisateurId) && isAdmin() && utilisateurId != request.auth.uid;
+    }
+
+    // 2. Pré-inscriptions par email
+    match /preinscriptions/{preinscriptionId} {
+      allow get: if isValidId(preinscriptionId) && (
+        isProfesseur() ||
+        (isVerifiedUser() && preinscriptionId == myPreinscriptionKey())
+      );
+      allow list: if isProfesseur();
+
+      allow create: if isProfesseur() && isValidId(preinscriptionId) && isValidPreinscription(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == preinscriptionId && (
+        isAdmin() ||
+        (isCoordinateur() && incoming().role != 'admin') ||
+        incoming().role == 'eleve'
+      );
+      allow update: if isProfesseur() && isValidId(preinscriptionId) && isValidPreinscription(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
+        isAdmin() ||
+        (isCoordinateur() && incoming().role != 'admin' && existing().role != 'admin') ||
+        (incoming().role == 'eleve' && existing().role == 'eleve')
+      );
+      allow delete: if isValidId(preinscriptionId) && (
+        isCoordinateur() ||
+        (isProfesseur() && existing().role == 'eleve') ||
+        (isVerifiedUser() && existing().email.lower() == request.auth.token.email.lower())
+      );
+    }
+
+    // 2b. Invitations par jeton secret à usage unique
+    match /invitations/{inviteToken} {
+      allow get: if isValidId(inviteToken) && (
+        isProfesseur() ||
+        (hasSignedInEmail() && existing().email.lower() == request.auth.token.email.lower())
+      );
+      allow list: if isProfesseur();
+
+      allow create: if isProfesseur() && isValidId(inviteToken) && isValidInvitation(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == inviteToken && incoming().createdBy == request.auth.uid && (
+        isAdmin() ||
+        (isCoordinateur() && incoming().role != 'admin') ||
+        incoming().role == 'eleve'
+      );
+      allow update: if isProfesseur() && isValidId(inviteToken) && isValidInvitation(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
+        isAdmin() ||
+        (isCoordinateur() && incoming().role != 'admin' && existing().role != 'admin') ||
+        (incoming().role == 'eleve' && existing().role == 'eleve')
+      );
+      allow delete: if isValidId(inviteToken) && (
+        isCoordinateur() ||
+        (isProfesseur() && existing().role == 'eleve') ||
+        (hasSignedInEmail() && existing().email.lower() == request.auth.token.email.lower())
+      );
+    }
+
+    // 3. Classes
+    match /classes/{classeId} {
+      allow get: if isValidId(classeId) && isActiveUser();
+      allow list: if isActiveUser();
+
+      allow create: if isProfesseur() && isValidId(classeId) && isValidClasse(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == classeId;
+      allow update: if isCoordinateur() && isValidId(classeId) && isValidClasse(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'updatedAt']);
+      allow delete: if isValidId(classeId) && isCoordinateur();
+    }
+
+    // 4. Groupes
+    match /groupes/{groupeId} {
+      allow get: if isValidId(groupeId) && isActiveUser();
+      allow list: if isActiveUser();
+
+      allow create: if isProfesseur() && isValidId(groupeId) && isValidGroupe(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == groupeId && exists(/databases/$(database)/documents/classes/$(incoming().classeId));
+      allow update: if isCoordinateur() && isValidId(groupeId) && isValidGroupe(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'classeId', 'updatedAt']);
+      allow delete: if isValidId(groupeId) && isCoordinateur();
+    }
+
+    // 5. Élèves
+    match /eleves/{eleveId} {
+      allow get: if isValidId(eleveId) && (isProfesseur() || isEleveRecordOwner(existing()));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.id == myUserData().eleveId)));
+
+      allow create: if isProfesseur() && isValidId(eleveId) && isValidEleve(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == eleveId && exists(/databases/$(database)/documents/classes/$(incoming().classeId));
+
+      allow update: if isActiveUser() && isValidId(eleveId) && isValidEleve(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
+        isProfesseur() ||
+        (isEleveRecordOwner(existing()) && incoming().classeId == existing().classeId && incoming().statut == existing().statut && incoming().diff(existing()).affectedKeys().hasOnly(['projetProfessionnel', 'updatedAt'])) ||
+        (isEleveRecordOwner(existing()) && existing().ownerEmail.lower() == request.auth.token.email.lower() && incoming().ownerUid == request.auth.uid && incoming().utilisateurId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'utilisateurId', 'updatedAt']))
+      );
+
+      allow delete: if isValidId(eleveId) && isAdmin();
+    }
+
+    // 6. Documents de recherche
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && (isProfesseur() || isEleveChildOwner(existing()));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId)));
+
+      allow create: if isActiveUser() && isValidId(documentId) && isValidDocument(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == documentId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId)) && (
+        isProfesseur() ||
+        (isEleveChildOwner(incoming()) && incoming().statut in ['À produire', 'Déposé'] && incoming().commentaire == '')
+      );
+
+      allow update: if isActiveUser() && isValidId(documentId) && isValidDocument(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().eleveId == existing().eleveId && (
+        isProfesseur() ||
+        (existing().statut != 'Validé' && isEleveChildOwner(existing()) && incoming().statut == 'Déposé' && incoming().commentaire == existing().commentaire && incoming().diff(existing()).affectedKeys().hasOnly(['statut', 'version', 'nomFichier', 'fileKey', 'mimeType', 'taille', 'dateDepot', 'historiqueVersions', 'ownerUid', 'updatedAt'])) ||
+        (isEleveChildOwner(existing()) && existing().ownerEmail.lower() == request.auth.token.email.lower() && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+      );
+
+      allow delete: if isValidId(documentId) && isAdmin();
+    }
+
+    // 7. Fichiers joints (<= 700 Ko)
+    match /fichiers/{fileId} {
+      allow get: if isValidId(fileId) && (isProfesseur() || isEleveChildOwner(existing()));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId)));
+
+      allow create: if isActiveUser() && isValidId(fileId) && isValidFichier(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == fileId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId)) && (
+        isProfesseur() || isEleveChildOwner(incoming())
+      );
+
+      allow update: if isActiveUser() && isValidId(fileId) && isValidFichier(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
+        isAdmin() ||
+        (isEleveChildOwner(existing()) && existing().ownerEmail.lower() == request.auth.token.email.lower() && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+      );
+
+      allow delete: if isValidId(fileId) && isAdmin();
+    }
+
+    // 8. Demandes de stage
+    match /demandes/{demandeId} {
+      allow get: if isValidId(demandeId) && (isProfesseur() || isEleveChildOwner(existing()));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId)));
+
+      allow create: if isActiveUser() && isValidId(demandeId) && isValidDemande(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == demandeId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId)) && (
+        isProfesseur() || isEleveChildOwner(incoming())
+      );
+
+      allow update: if isActiveUser() && isValidId(demandeId) && isValidDemande(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().eleveId == existing().eleveId && (
+        isProfesseur() ||
+        (existing().statut != 'Stage confirmé' && isEleveChildOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['entrepriseNom', 'entrepriseCommune', 'entrepriseContact', 'statut', 'dateEnvoi', 'dateRelance', 'moyenUtilise', 'dateEntretien', 'resultat', 'historiqueEchanges', 'ownerUid', 'updatedAt'])) ||
+        (isEleveChildOwner(existing()) && existing().ownerEmail.lower() == request.auth.token.email.lower() && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+      );
+
+      allow delete: if isValidId(demandeId) && (
+        isProfesseur() ||
+        (existing().statut != 'Stage confirmé' && isEleveChildOwner(existing()))
+      );
+    }
+
+    // 9. Historique des classes
+    match /historiqueClasses/{historiqueId} {
+      allow get: if isValidId(historiqueId) && (isProfesseur() || isEleveChildOwner(existing()));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId)));
+
+      allow create: if isProfesseur() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == historiqueId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId));
+      allow update: if isActiveUser() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
+        isAdmin() ||
+        (isEleveChildOwner(existing()) && existing().ownerEmail.lower() == request.auth.token.email.lower() && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+      );
+      allow delete: if isValidId(historiqueId) && isAdmin();
+    }
+
+    // 10. Journal d'audit
+    match /journal/{journalId} {
+      allow get: if isValidId(journalId) && isProfesseur();
+      allow list: if isProfesseur();
+
+      allow create: if isActiveUser() && isValidId(journalId) && isValidJournal(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == journalId && (
+        isProfesseur() || incoming().utilisateurId == request.auth.uid
+      );
+      allow update: if isCoordinateur() && isValidId(journalId) && isValidJournal(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly(['annule', 'updatedAt']);
+      allow delete: if isValidId(journalId) && isAdmin();
+    }
+
+    // 11. Paramètres d'application
+    match /parametres/{paramId} {
+      allow get: if isValidId(paramId) && isProfesseur();
+      allow list: if isProfesseur();
+
+      allow create: if isProfesseur() && isValidId(paramId) && isValidParametre(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == paramId;
+      allow update: if isProfesseur() && isValidId(paramId) && isValidParametre(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly(['importMapping', 'importSnapshots', 'updatedAt']);
+      allow delete: if isValidId(paramId) && isAdmin();
+    }
+  }
+}

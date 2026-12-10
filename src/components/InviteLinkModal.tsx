@@ -1,0 +1,227 @@
+import React, { useEffect, useState } from 'react';
+import { Check, Copy, KeyRound, Link2, Mail, RefreshCw, Send, X } from 'lucide-react';
+import { roleLabel, useApp } from '../context/AppContext';
+import { dataService } from '../services/dataService';
+import { RoleUtilisateur } from '../types';
+
+export interface InviteTarget {
+  email: string;
+  role: RoleUtilisateur;
+  nom?: string;
+  prenom?: string;
+  eleveId?: string;
+  classeIdsGerees?: string[];
+}
+
+interface InviteLinkModalProps {
+  target: InviteTarget | null;
+  onClose: () => void;
+}
+
+export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClose }) => {
+  const { currentUser, refreshState, notify } = useApp();
+  const [inviteUrl, setInviteUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sendingEmailLink, setSendingEmailLink] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const generateLink = async (t: InviteTarget) => {
+    if (!currentUser) return;
+    setLoading(true);
+    setErrorMsg('');
+    setCopied(false);
+    try {
+      const res = await dataService.createAccountInviteLink(t, currentUser.id);
+      setInviteUrl(res.url);
+      await refreshState();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Impossible de générer le lien.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (target) {
+      setInviteUrl('');
+      generateLink(target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.email, target?.eleveId, target?.role]);
+
+  if (!target || !currentUser) return null;
+
+  const fullName = `${target.prenom ?? ''} ${target.nom ?? ''}`.trim() || target.email;
+
+  const handleCopy = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      notify('Lien de création de compte copié dans le presse-papiers.', 'success');
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      notify('Copie automatique bloquée : sélectionnez le lien manuellement.', 'error');
+    }
+  };
+
+  const mailtoSubject = encodeURIComponent('LPO Jules Verne – Création de votre compte Suivi des Stages');
+  const mailtoBody = encodeURIComponent(
+    `Bonjour${fullName ? ` ${fullName}` : ''},\n\n` +
+      `Un accès (${roleLabel(target.role)}) vous a été préparé sur la plateforme de suivi des recherches de stage du LPO Jules Verne.\n\n` +
+      `Pour créer votre compte avec votre mot de passe (ou via Google), cliquez sur le lien personnel ci-dessous :\n` +
+      `${inviteUrl}\n\n` +
+      `Identifiant (email) : ${target.email}\n\n` +
+      `Cordialement,\nL’équipe pédagogique du LPO Jules Verne`
+  );
+  const mailtoHref = `mailto:${encodeURIComponent(target.email)}?subject=${mailtoSubject}&body=${mailtoBody}`;
+
+  const handleSendFirebaseEmailLink = async () => {
+    setSendingEmailLink(true);
+    try {
+      const continueUrl = `${window.location.origin}/?email=${encodeURIComponent(target.email.trim().toLowerCase())}&setupPassword=1`;
+      await dataService.sendFirebaseEmailSignInLink(target.email, continueUrl, currentUser.id);
+      await refreshState();
+      notify(`Lien de connexion Firebase envoyé par email à ${target.email}.`, 'success');
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/operation-not-allowed') {
+        notify(
+          'Activez « Lien par e-mail (connexion sans mot de passe) » dans la console Firebase (Authentication → Sign-in method) ou utilisez le lien copiable / bouton messagerie ci-dessus.',
+          'error'
+        );
+      } else {
+        notify(
+          err instanceof Error
+            ? `Envoi Firebase impossible (${err.message}). Utilisez le lien copiable ci-dessus.`
+            : 'Erreur lors de l’envoi.',
+          'error'
+        );
+      }
+    } finally {
+      setSendingEmailLink(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-2 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+        <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Link2 className="h-5 w-5 text-[#17365D] shrink-0" aria-hidden="true" />
+            <h2 className="text-base sm:text-lg font-semibold text-[#17365D] truncate">
+              Lien de création de compte
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0"
+            aria-label="Fermer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+            <p className="font-semibold text-slate-900">{fullName}</p>
+            <p className="text-slate-600 font-mono break-all">
+              {target.email} · {roleLabel(target.role)}
+            </p>
+          </div>
+
+          {errorMsg ? (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
+              {errorMsg}
+            </div>
+          ) : loading ? (
+            <div className="py-6 text-center text-xs text-slate-500">
+              Génération du lien personnel sécurisé…
+            </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-slate-700">
+                  Lien personnel d’activation (usage unique, à transmettre à l’utilisateur)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={inviteUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#17365D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E4473] shrink-0"
+                  >
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{copied ? 'Copié' : 'Copier'}</span>
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  En ouvrant ce lien, l’utilisateur pourra définir directement son mot de passe pour créer son compte et accéder à son espace activé.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <a
+                  href={mailtoHref}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Mail className="h-4 w-4 text-[#2E75B6]" aria-hidden="true" />
+                  <span>Envoyer via ma messagerie</span>
+                </a>
+
+                <button
+                  type="button"
+                  disabled={sendingEmailLink}
+                  onClick={handleSendFirebaseEmailLink}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E75B6] px-3.5 py-2.5 text-xs font-medium text-white hover:bg-[#25548C] disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {sendingEmailLink ? 'Envoi Firebase…' : 'Envoyer par lien Firebase'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1">
+                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  Jeton à usage unique
+                </span>
+                <button
+                  type="button"
+                  onClick={() => generateLink(target)}
+                  className="inline-flex items-center gap-1 font-medium text-[#2E75B6] hover:underline"
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  <span>Régénérer</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="px-4 py-3 sm:px-6 border-t border-slate-100 flex justify-end shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

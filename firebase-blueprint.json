@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "Utilisateur": {
+      "title": "Utilisateur",
+      "description": "Compte utilisateur (élève, professeur référent, coordinateur ou administrateur) du LPO Jules Verne.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "identifiant": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["eleve", "professeur", "coordinateur", "admin"] },
+        "nom": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "prenom": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 200 },
+        "statut": { "type": "string", "enum": ["actif", "inactif"] },
+        "modeAuthentification": { "type": "string", "enum": ["local", "ENT", "google"] },
+        "classeIdsGerees": { "type": "array" },
+        "eleveId": { "type": "string", "maxLength": 128 },
+        "inviteToken": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "identifiant", "role", "nom", "prenom", "email", "statut", "modeAuthentification", "createdAt", "updatedAt"]
+    },
+    "Preinscription": {
+      "title": "Preinscription",
+      "description": "Pré-attribution d'un rôle ou dossier élève à une adresse email avant la première connexion.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "role": { "type": "string", "enum": ["eleve", "professeur", "coordinateur", "admin"] },
+        "nom": { "type": "string", "maxLength": 100 },
+        "prenom": { "type": "string", "maxLength": 100 },
+        "eleveId": { "type": "string", "maxLength": 128 },
+        "classeIdsGerees": { "type": "array" },
+        "inviteToken": { "type": "string", "maxLength": 128 },
+        "inviteSentAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Jeton secret à usage unique permettant de créer un compte par lien d'invitation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "role": { "type": "string", "enum": ["eleve", "professeur", "coordinateur", "admin"] },
+        "nom": { "type": "string", "maxLength": 100 },
+        "prenom": { "type": "string", "maxLength": 100 },
+        "eleveId": { "type": "string", "maxLength": 128 },
+        "classeIdsGerees": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "role", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Classe": {
+      "title": "Classe",
+      "description": "Classe de CAP ou Bac Pro du lycée.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nom": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "niveau": { "type": "string", "enum": ["CAP", "Bac Pro"] },
+        "anneeScolaire": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "dateDebutStage": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nom", "niveau", "anneeScolaire", "dateDebutStage", "createdAt", "updatedAt"]
+    },
+    "Groupe": {
+      "title": "Groupe",
+      "description": "Groupe pédagogique rattaché à une classe.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nom": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nom", "classeId", "createdAt", "updatedAt"]
+    },
+    "Eleve": {
+      "title": "Eleve",
+      "description": "Dossier de suivi de stage d'un élève.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "utilisateurId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "classeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupeIds": { "type": "array" },
+        "identifiantPronote": { "type": "string", "maxLength": 60 },
+        "dateNaissance": { "type": "string", "maxLength": 20 },
+        "projetProfessionnel": { "type": "string", "maxLength": 300 },
+        "professeurReferentId": { "type": "string", "maxLength": 128 },
+        "statut": { "type": "string", "enum": ["actif", "archive"] },
+        "dateArchivage": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "utilisateurId", "ownerUid", "ownerEmail", "classeId", "groupeIds", "identifiantPronote", "dateNaissance", "projetProfessionnel", "professeurReferentId", "statut", "createdAt", "updatedAt"]
+    },
+    "DocumentRecherche": {
+      "title": "DocumentRecherche",
+      "description": "Métadonnées et suivi pédagogique d'un document (CV, Lettre de motivation, Document réponse).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eleveId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "type": { "type": "string", "enum": ["CV", "Lettre de motivation", "Document réponse"] },
+        "statut": { "type": "string", "enum": ["À produire", "Déposé", "À corriger", "Validé"] },
+        "version": { "type": "number" },
+        "nomFichier": { "type": "string", "maxLength": 255 },
+        "fileKey": { "type": "string", "maxLength": 128 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "taille": { "type": "number" },
+        "commentaire": { "type": "string", "maxLength": 1000 },
+        "dateDepot": { "type": "string", "maxLength": 30 },
+        "historiqueVersions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eleveId", "ownerUid", "ownerEmail", "type", "statut", "version", "nomFichier", "commentaire", "dateDepot", "historiqueVersions", "createdAt", "updatedAt"]
+    },
+    "FichierJoint": {
+      "title": "FichierJoint",
+      "description": "Contenu binaire encodé d'un document déposé (<= 700 Ko).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eleveId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "size": { "type": "number" },
+        "base64": { "type": "string", "minLength": 1, "maxLength": 980000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eleveId", "ownerUid", "ownerEmail", "fileName", "mimeType", "size", "base64", "createdAt", "updatedAt"]
+    },
+    "DemandeStage": {
+      "title": "DemandeStage",
+      "description": "Candidature ou démarche de stage auprès d'une entreprise.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eleveId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "entrepriseNom": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "entrepriseCommune": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "entrepriseContact": { "type": "string", "maxLength": 160 },
+        "statut": { "type": "string", "enum": ["À contacter", "Candidature envoyée", "Relance à faire", "Entretien", "Accord obtenu", "Refus", "Stage confirmé"] },
+        "dateEnvoi": { "type": "string", "maxLength": 20 },
+        "dateRelance": { "type": "string", "maxLength": 20 },
+        "moyenUtilise": { "type": "string", "enum": ["Email", "Téléphone", "Sur place", "Courrier"] },
+        "dateEntretien": { "type": "string", "maxLength": 20 },
+        "resultat": { "type": "string", "maxLength": 1000 },
+        "historiqueEchanges": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eleveId", "ownerUid", "ownerEmail", "entrepriseNom", "entrepriseCommune", "entrepriseContact", "statut", "dateEnvoi", "dateRelance", "resultat", "createdAt", "updatedAt"]
+    },
+    "HistoriqueClasse": {
+      "title": "HistoriqueClasse",
+      "description": "Historique des changements de classe d'un élève.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eleveId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "ancienneClasseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "nouvelleClasseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "dateEffet": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "auteur": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "commentaire": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eleveId", "ownerUid", "ownerEmail", "ancienneClasseId", "nouvelleClasseId", "dateEffet", "auteur", "createdAt", "updatedAt"]
+    },
+    "JournalAction": {
+      "title": "JournalAction",
+      "description": "Journal d'audit des actions sensibles.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "utilisateurId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "details": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "importBatchId": { "type": "string", "maxLength": 128 },
+        "annule": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "utilisateurId", "action", "date", "details", "createdAt", "updatedAt"]
+    },
+    "ParametreApp": {
+      "title": "ParametreApp",
+      "description": "Paramètres établissement (mémorisation mapping Pronote et historiques d'import).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "importMapping": { "type": "object" },
+        "importSnapshots": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/utilisateurs/{utilisateurId}": {
+      "schema": { "$ref": "#/entities/Utilisateur" },
+      "description": "Comptes utilisateurs authentifiés et profils d'encadrement."
+    },
+    "/preinscriptions/{preinscriptionId}": {
+      "schema": { "$ref": "#/entities/Preinscription" },
+      "description": "Pré-inscriptions par adresse email gérées par l'équipe pédagogique."
+    },
+    "/invitations/{inviteToken}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Invitations par jeton unique générées par l'administrateur pour la création de compte."
+    },
+    "/classes/{classeId}": {
+      "schema": { "$ref": "#/entities/Classe" },
+      "description": "Classes de CAP et Bac Pro du LPO Jules Verne."
+    },
+    "/groupes/{groupeId}": {
+      "schema": { "$ref": "#/entities/Groupe" },
+      "description": "Groupes pédagogiques rattachés aux classes."
+    },
+    "/eleves/{eleveId}": {
+      "schema": { "$ref": "#/entities/Eleve" },
+      "description": "Fiches élèves pour le suivi de recherche de stage."
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecherche" },
+      "description": "Documents de recherche de stage (métadonnées, versions, commentaires)."
+    },
+    "/fichiers/{fileId}": {
+      "schema": { "$ref": "#/entities/FichierJoint" },
+      "description": "Contenu des fichiers déposés (<= 700 Ko)."
+    },
+    "/demandes/{demandeId}": {
+      "schema": { "$ref": "#/entities/DemandeStage" },
+      "description": "Demandes de stage saisies par les élèves ou l'équipe pédagogique."
+    },
+    "/historiqueClasses/{historiqueId}": {
+      "schema": { "$ref": "#/entities/HistoriqueClasse" },
+      "description": "Historique des changements de classe des élèves."
+    },
+    "/journal/{journalId}": {
+      "schema": { "$ref": "#/entities/JournalAction" },
+      "description": "Journal d'audit des actions sensibles."
+    },
+    "/parametres/{paramId}": {
+      "schema": { "$ref": "#/entities/ParametreApp" },
+      "description": "Paramètres globaux d'import Pronote."
+    }
+  }
+}
