@@ -97,6 +97,8 @@ function mapFirebaseAuthError(err: unknown): string {
       return 'Trop de tentatives effectuées. Veuillez patienter quelques instants avant de réessayer.';
     case 'auth/operation-not-allowed':
       return 'La connexion par email/mot de passe doit être activée dans la console Firebase (Authentication → Sign-in method).';
+    case 'auth/unauthorized-domain':
+      return `Domaine non autorisé (${window.location.hostname}). Ajoutez ce domaine dans la console Firebase : Authentication → Paramètres → Domaines autorisés.`;
     case 'auth/requires-recent-login':
       return 'Par sécurité, veuillez vous déconnecter puis vous reconnecter avant de modifier votre mot de passe.';
     case 'auth/expired-action-code':
