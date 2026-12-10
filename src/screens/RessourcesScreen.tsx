@@ -6,40 +6,54 @@ import { downloadTextFile } from '../utils/helpers';
 const MODELES_DOCUMENTS = [
   {
     id: 'mod-cv-mp3d',
-    titre: 'Modèle de CV — Bac Pro MP3D (Dessinateur industriel & Prototypage 3D)',
+    titre: 'Modèle de CV — Bac Pro',
     categorie: 'CV',
-    resume: 'Structure adaptée aux bureaux d’études mécaniques : logiciels CAO (SolidWorks, AutoCAD), impression 3D, projets d’atelier.',
-    contenu: `PRÉNOM NOM
-Adresse · Téléphone · Email professionnel
-Élève en Bac Pro Modélisation et Prototypage 3D (MP3D)
+    resume: 'Structure adaptée aux bureaux d’études mécaniques :',
+    contenu: `
+Prénom NOM
+Age
+Adresse
+Code postal - Commune
 
-OBJECTIF
-Recherche d’un stage de formation en milieu professionnel (PFMP) en bureau d’études ou atelier de prototypage.
+Tel. :
+Mail : 
 
-COMPÉTENCES TECHNIQUES
-- Modélisation 3D et mise en plan : SolidWorks, AutoCAD, CATIA (notions)
-- Prototypage rapide : préparation de fichiers STL, impression 3D FDM/SLA, contrôle dimensionnel
-- Lecture de plans industriels, cotation ISO, tolérances géométriques
-- Travail en équipe et respect des consignes de sécurité en atelier
+Formation de Baccalauréat Professionnel MP3D
+MODELISATION ET PROTOTYPAGE 3D
+ 
+ETUDES - DIPLOMES :    
 
-FORMATION
-2025 – 2027 : Bac Pro MP3D — LPO Jules Verne
-Travaux pratiques : conception d’un sous-ensemble mécanique, modélisation d’outillages de montage.
+2016-2019 : Formation Bac………………………………..
+20..-20.. :.
+201… : Obtention…….
+201… : Obtention …..
 
-CENTRES D’INTÉRÊT
-Mécanique, modélisation 3D, conception numérique.`,
+EXPERIENCE PROFESSIONNELLE - STAGE :               
+ANNEE : ………………………………………
+
+COMPETENCES :
+- Informatique: ……………………...
+- Langues : …………………………………..
+
+CENTRES D’INTERETS :   
+-    ……………………….
+`,
   },
   {
     id: 'mod-cv-cap',
-    titre: 'Modèle de CV — CAP MF (Métiers de l’industrie & fabrication)',
+    titre: 'Modèle de CV — CAP MF',
     categorie: 'CV',
     resume: 'Modèle clair valorisant les savoir-faire pratiques d’atelier, la lecture de plans et la ponctualité.',
-    contenu: `PRÉNOM NOM
-Téléphone · Email
-Élève en 1re CAP MF — LPO Jules Verne
+    contenu: `   
+Prénom NOM
+Age
+Adresse
+Code postal - Commune
 
-OBJECTIF
-Stage en entreprise industrielle dans le cadre de la formation CAP.
+Tel. :
+Mail :
+
+FORMATION CAP MENUISIER FABRICANT
 
 SAVOIR-FAIRE PRATIQUES
 - Lecture de plans simples et prise de cotes
@@ -47,36 +61,55 @@ SAVOIR-FAIRE PRATIQUES
 - Utilisation des équipements de contrôle et d’outillage dans le respect des règles de sécurité
 - Rigueur, assiduité et esprit d’équipe
 
-EXPÉRIENCES ET PROJETS SCOLAIRES
-- Réalisation de pièces mécaniques et assemblages simples en atelier
-- Stage d’observation de 3e en entreprise artisanale / industrielle`,
+ETUDES - DIPLOMES :    
+
+2016-2019 : Formation Bac………………………………..
+20..-20.. :.
+201… : Obtention…….
+201… : Obtention …..
+
+EXPERIENCE PROFESSIONNELLE - STAGE :               
+ANNEE : ………………………………………
+
+CENTRES D’INTERETS :   
+-    ……………………….
+
+`,
   },
   {
     id: 'mod-lm-spontanee',
     titre: 'Lettre de motivation — Candidature spontanée bureau d’études / atelier',
     categorie: 'Lettre de motivation',
     resume: 'Trame prête à adapter avec le nom de l’entreprise, les dates de stage et le projet professionnel.',
-    contenu: `Prénom Nom
-Adresse
-Téléphone · Email
+    contenu: `
+Prénom NOM						                NOM ENTREPRISE
+Adresse							                  NOM DU RESPONSABLE
+Code postal - Commune				          ADRESSE COMPLETE
 
-À l’attention de [Nom du contact / Service]
-[Nom de l’entreprise]
-[Commune / Adresse de l’entreprise]
+								                    Commune, le ……………………
+				
 
-Objet : Candidature pour un stage en entreprise (du [Date début] au [Date fin])
+Objet : Candidature pour un stage en entreprise
 
 Madame, Monsieur,
 
-Actuellement élève en [classe : CAP MF / Bac Pro MP3D] au LPO Jules Verne, je prépare un diplôme orienté vers le dessin industriel, la modélisation 3D et la fabrication. Dans le cadre de ma formation, je dois effectuer une période de formation en milieu professionnel de [durée] semaines du [date] au [date].
+Paragraphe 1 … (Présentation et demande)
 
-Votre entreprise, reconnue dans le secteur [activité de l’entreprise], correspond pleinement à mon projet professionnel. Au cours de ma formation, j’ai acquis des bases solides en lecture de plans, en conception assistée par ordinateur (SolidWorks / AutoCAD) ainsi qu’en suivi de fabrication.
+Actuellement élève en [Formation] au lycée Jules Verne de Château-Thierry, je prépare un diplôme préparant au métier de [métier]. Dans le cadre de ma formation, je dois effectuer une période de formation en milieu professionnel de [durée] semaines du [date] au [date].
 
-Sérieux, motivé et désireux d’apprendre aux côtés de professionnels, je serais très heureux de pouvoir m’investir au sein de votre équipe et de contribuer à vos activités quotidiennes.
 
-Je reste à votre disposition pour un entretien téléphonique ou une rencontre afin de vous présenter mon parcours et mes travaux.
+Paragraphe 2… (L’entreprise, Utilité du stage, Qualités et motivation)
 
-Je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.
+Votre entreprise, reconnue dans le secteur [activité de l’entreprise], correspond pleinement à mon projet professionnel. Au cours de ma formation, j’ai acquis des bases solides en [compétences professionnelles].
+
+Sérieux, motivé et désireux d’apprendre à vos côtés, je serais très heureux de pouvoir m’investir au sein de votre équipe et de contribuer à vos activités quotidiennes afin de compléter mes connaisances.
+
+
+Paragraphe 3… (Conclusion, formule de politesse)
+
+Je reste à votre disposition pour un entretien téléphonique ou une rencontre afin de vous présenter ma motivation.
+
+Dans l'attente d'une réponse de votre part, je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.
 
 Prénom Nom`,
   },
