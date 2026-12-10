@@ -923,6 +923,276 @@ class FirestoreDataService {
     );
   }
 
+  private async batchDeleteTargets(
+    targets: Array<{ col: string; id: string }>,
+    contextPath: string
+  ): Promise<void> {
+    if (targets.length === 0) return;
+    const unique = new Map<string, { col: string; id: string }>();
+    for (const t of targets) {
+      if (t.col && t.id) unique.set(`${t.col}/${t.id}`, t);
+    }
+    const list = Array.from(unique.values());
+    const CHUNK = 400;
+    for (let i = 0; i < list.length; i += CHUNK) {
+      const slice = list.slice(i, i + CHUNK);
+      const batch = writeBatch(db);
+      for (const item of slice) {
+        batch.delete(doc(db, item.col, item.id));
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, contextPath);
+      }
+    }
+  }
+
+  private async collectEleveCascadeTargets(
+    eleve: Eleve,
+    actorUserId: string
+  ): Promise<Array<{ col: string; id: string }>> {
+    const targets: Array<{ col: string; id: string }> = [{ col: 'eleves', id: eleve.id }];
+
+    const [docs, fichiers, demandes, historiques] = await Promise.all([
+      fsGetDocs<{ id: string }>(
+        query(collection(db, 'documents'), where('eleveId', '==', eleve.id), limit(100)),
+        'documents'
+      ),
+      fsGetDocs<{ id: string }>(
+        query(collection(db, 'fichiers'), where('eleveId', '==', eleve.id), limit(100)),
+        'fichiers'
+      ),
+      fsGetDocs<{ id: string }>(
+        query(collection(db, 'demandes'), where('eleveId', '==', eleve.id), limit(200)),
+        'demandes'
+      ),
+      fsGetDocs<{ id: string }>(
+        query(collection(db, 'historiqueClasses'), where('eleveId', '==', eleve.id), limit(100)),
+        'historiqueClasses'
+      ),
+    ]);
+
+    for (const d of docs) targets.push({ col: 'documents', id: d.id });
+    for (const f of fichiers) targets.push({ col: 'fichiers', id: f.id });
+    for (const dem of demandes) targets.push({ col: 'demandes', id: dem.id });
+    for (const h of historiques) targets.push({ col: 'historiqueClasses', id: h.id });
+
+    if (eleve.utilisateurId && eleve.utilisateurId !== actorUserId) {
+      const usr = await fsGetDoc<Utilisateur>('utilisateurs', eleve.utilisateurId);
+      if (usr && usr.role === 'eleve') {
+        targets.push({ col: 'utilisateurs', id: usr.id });
+      }
+    }
+
+    if (eleve.ownerUid && eleve.ownerUid !== actorUserId && eleve.ownerUid !== eleve.utilisateurId) {
+      const ownerUsr = await fsGetDoc<Utilisateur>('utilisateurs', eleve.ownerUid);
+      if (ownerUsr && ownerUsr.role === 'eleve') {
+        targets.push({ col: 'utilisateurs', id: ownerUsr.id });
+      }
+    }
+
+    if (eleve.ownerEmail) {
+      const preId = emailToPreinscriptionId(eleve.ownerEmail);
+      const pre = await fsGetDoc<Preinscription>('preinscriptions', preId);
+      if (pre && pre.role === 'eleve') {
+        targets.push({ col: 'preinscriptions', id: pre.id });
+        if (pre.inviteToken) {
+          targets.push({ col: 'invitations', id: pre.inviteToken });
+        }
+      }
+    }
+
+    return targets;
+  }
+
+  async deleteElevePermanently(eleveId: string, actorUserId: string): Promise<void> {
+    const eleve = await fsGetDoc<Eleve>('eleves', eleveId);
+    if (!eleve) throw new Error('Dossier élève introuvable.');
+
+    const usr = eleve.utilisateurId ? await fsGetDoc<Utilisateur>('utilisateurs', eleve.utilisateurId) : null;
+    const targets = await this.collectEleveCascadeTargets(eleve, actorUserId);
+    await this.batchDeleteTargets(targets, `eleves/${eleveId}`);
+
+    await this.upsertJournalEntry(
+      actorUserId,
+      'SUPPRESSION_ARCHIVAGE',
+      `Suppression définitive du dossier élève ${usr ? `${usr.prenom} ${usr.nom}` : eleveId} (documents, demandes et historique inclus).`
+    );
+  }
+
+  async deleteClasseWithData(
+    classeId: string,
+    actorUserId: string
+  ): Promise<{ deletedEleves: number; deletedGroupes: number }> {
+    const cls = await fsGetDoc<Classe>('classes', classeId);
+    if (!cls) throw new Error('Classe introuvable.');
+
+    const [grps, elevesDansClasse] = await Promise.all([
+      fsGetDocs<Groupe>(query(collection(db, 'groupes'), where('classeId', '==', classeId), limit(500)), 'groupes'),
+      fsGetDocs<Eleve>(query(collection(db, 'eleves'), where('classeId', '==', classeId), limit(1000)), 'eleves'),
+    ]);
+
+    const targets: Array<{ col: string; id: string }> = [{ col: 'classes', id: classeId }];
+    for (const g of grps) targets.push({ col: 'groupes', id: g.id });
+
+    const cascadeLists = await Promise.all(
+      elevesDansClasse.map((el) => this.collectEleveCascadeTargets(el, actorUserId))
+    );
+    for (const list of cascadeLists) {
+      targets.push(...list);
+    }
+
+    await this.batchDeleteTargets(targets, `classes/${classeId}`);
+
+    await this.upsertJournalEntry(
+      actorUserId,
+      'SUPPRESSION_ARCHIVAGE',
+      `Suppression définitive de la classe ${cls.nom} (${grps.length} groupe(s), ${elevesDansClasse.length} élève(s) et leurs données).`
+    );
+
+    return {
+      deletedEleves: elevesDansClasse.length,
+      deletedGroupes: grps.length,
+    };
+  }
+
+  async deleteArchivedEleves(actorUserId: string): Promise<number> {
+    const archived = await fsGetDocs<Eleve>(
+      query(collection(db, 'eleves'), where('statut', '==', 'archive'), limit(2000)),
+      'eleves'
+    );
+    if (archived.length === 0) return 0;
+
+    const cascadeLists = await Promise.all(archived.map((el) => this.collectEleveCascadeTargets(el, actorUserId)));
+    const targets = cascadeLists.flat();
+    await this.batchDeleteTargets(targets, 'eleves/archives');
+
+    await this.upsertJournalEntry(
+      actorUserId,
+      'SUPPRESSION_ARCHIVAGE',
+      `Suppression définitive de ${archived.length} dossier(s) élève(s) archivé(s) et de leurs données associées.`
+    );
+
+    return archived.length;
+  }
+
+  async deleteAllElevesAndData(actorUserId: string): Promise<number> {
+    const [eleves, docs, fichiers, demandes, historiques, eleveUsers, elevePres, eleveInvs] = await Promise.all([
+      fsGetDocs<{ id: string }>(query(collection(db, 'eleves'), limit(2000)), 'eleves'),
+      fsGetDocs<{ id: string }>(query(collection(db, 'documents'), limit(2000)), 'documents'),
+      fsGetDocs<{ id: string }>(query(collection(db, 'fichiers'), limit(2000)), 'fichiers'),
+      fsGetDocs<{ id: string }>(query(collection(db, 'demandes'), limit(2000)), 'demandes'),
+      fsGetDocs<{ id: string }>(query(collection(db, 'historiqueClasses'), limit(2000)), 'historiqueClasses'),
+      fsGetDocs<Utilisateur>(
+        query(collection(db, 'utilisateurs'), where('role', '==', 'eleve'), limit(2000)),
+        'utilisateurs'
+      ),
+      fsGetDocs<Preinscription>(
+        query(collection(db, 'preinscriptions'), where('role', '==', 'eleve'), limit(2000)),
+        'preinscriptions'
+      ),
+      fsGetDocs<Invitation>(
+        query(collection(db, 'invitations'), where('role', '==', 'eleve'), limit(2000)),
+        'invitations'
+      ),
+    ]);
+
+    const targets: Array<{ col: string; id: string }> = [
+      ...docs.map((d) => ({ col: 'documents', id: d.id })),
+      ...fichiers.map((f) => ({ col: 'fichiers', id: f.id })),
+      ...demandes.map((d) => ({ col: 'demandes', id: d.id })),
+      ...historiques.map((h) => ({ col: 'historiqueClasses', id: h.id })),
+      ...eleves.map((e) => ({ col: 'eleves', id: e.id })),
+      ...eleveUsers.filter((u) => u.id !== actorUserId).map((u) => ({ col: 'utilisateurs', id: u.id })),
+      ...elevePres.map((p) => ({ col: 'preinscriptions', id: p.id })),
+      ...eleveInvs.map((inv) => ({ col: 'invitations', id: inv.id })),
+    ];
+
+    await this.batchDeleteTargets(targets, 'eleves/purgeAll');
+
+    const paramDoc = await fsGetDoc<{ id: string; importSnapshots?: ImportBatchSnapshot[] }>('parametres', 'config');
+    if (paramDoc && (paramDoc.importSnapshots?.length ?? 0) > 0) {
+      await fsUpdateDoc('parametres', 'config', {
+        importSnapshots: [],
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await this.upsertJournalEntry(
+      actorUserId,
+      'SUPPRESSION_ARCHIVAGE',
+      `Purge complète des données élèves (${eleves.length} élève(s), ${docs.length} document(s), ${demandes.length} demande(s)).`
+    );
+
+    return eleves.length;
+  }
+
+  async deleteAllClassesAndGroupes(
+    actorUserId: string
+  ): Promise<{ deletedClasses: number; deletedGroupes: number; deletedEleves: number }> {
+    const deletedEleves = await this.deleteAllElevesAndData(actorUserId);
+    const [classes, groupes] = await Promise.all([
+      fsGetDocs<{ id: string }>(query(collection(db, 'classes'), limit(2000)), 'classes'),
+      fsGetDocs<{ id: string }>(query(collection(db, 'groupes'), limit(2000)), 'groupes'),
+    ]);
+
+    const targets: Array<{ col: string; id: string }> = [
+      ...groupes.map((g) => ({ col: 'groupes', id: g.id })),
+      ...classes.map((c) => ({ col: 'classes', id: c.id })),
+    ];
+
+    await this.batchDeleteTargets(targets, 'classes/purgeAll');
+
+    await this.upsertJournalEntry(
+      actorUserId,
+      'SUPPRESSION_ARCHIVAGE',
+      `Purge complète des classes (${classes.length} classe(s), ${groupes.length} groupe(s), ${deletedEleves} élève(s)).`
+    );
+
+    return {
+      deletedClasses: classes.length,
+      deletedGroupes: groupes.length,
+      deletedEleves,
+    };
+  }
+
+  async purgeArchivesAndHistories(
+    actorUserId: string
+  ): Promise<{ deletedArchivedEleves: number; deletedHistoriques: number; clearedSnapshots: number }> {
+    const deletedArchivedEleves = await this.deleteArchivedEleves(actorUserId);
+    const historiques = await fsGetDocs<{ id: string }>(
+      query(collection(db, 'historiqueClasses'), limit(2000)),
+      'historiqueClasses'
+    );
+
+    await this.batchDeleteTargets(
+      historiques.map((h) => ({ col: 'historiqueClasses', id: h.id })),
+      'historiqueClasses/purge'
+    );
+
+    const paramDoc = await fsGetDoc<{ id: string; importSnapshots?: ImportBatchSnapshot[] }>('parametres', 'config');
+    const clearedSnapshots = paramDoc?.importSnapshots?.length ?? 0;
+    if (paramDoc && clearedSnapshots > 0) {
+      await fsUpdateDoc('parametres', 'config', {
+        importSnapshots: [],
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await this.upsertJournalEntry(
+      actorUserId,
+      'SUPPRESSION_ARCHIVAGE',
+      `Purge des archives : ${deletedArchivedEleves} élève(s) archivé(s), ${historiques.length} historique(s) de classes, ${clearedSnapshots} instantané(s) d’import.`
+    );
+
+    return {
+      deletedArchivedEleves,
+      deletedHistoriques: historiques.length,
+      clearedSnapshots,
+    };
+  }
+
   async createGroupe(payload: Omit<Groupe, 'id'>, actorUserId: string): Promise<Groupe> {
     const cls = await fsGetDoc<Classe>('classes', payload.classeId);
     if (!cls) throw new Error('La classe parente du groupe n’existe pas.');

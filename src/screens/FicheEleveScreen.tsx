@@ -16,9 +16,11 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
+import { ConfirmDeleteConfig, ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { InviteLinkModal, InviteTarget } from '../components/InviteLinkModal';
 import {
   DemandeStatusBadge,
@@ -68,6 +70,7 @@ export const FicheEleveScreen: React.FC = () => {
   const [emailDraft, setEmailDraft] = useState('');
   const [busyAction, setBusyAction] = useState(false);
   const [inviteTarget, setInviteTarget] = useState<InviteTarget | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteConfig | null>(null);
 
   // Changement de classe modal
   const [showChangeClass, setShowChangeClass] = useState(false);
@@ -429,6 +432,43 @@ export const FicheEleveScreen: React.FC = () => {
                   </>
                 )}
               </button>
+              {currentUser.role === 'admin' && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() =>
+                    setConfirmDelete({
+                      title: `Supprimer ${user.prenom} ${user.nom}`,
+                      description:
+                        'Vous êtes sur le point de supprimer définitivement ce dossier élève ainsi que tous ses documents, fichiers déposés, demandes de stage et son compte de connexion élève.',
+                      details: [
+                        `Classe actuelle : ${classe?.nom ?? '—'}`,
+                        `Documents associés : ${docsEleve.length}`,
+                        `Demandes de stage : ${demandesEleve.length}`,
+                        `Historiques de classes : ${historiqueEleve.length}`,
+                      ],
+                      confirmLabel: 'Supprimer définitivement',
+                      onConfirm: async () => {
+                        setBusyAction(true);
+                        try {
+                          await dataService.deleteElevePermanently(eleve.id, currentUser.id);
+                          await refreshState();
+                          notify(`Dossier de ${user.prenom} ${user.nom} supprimé définitivement.`, 'info');
+                          navigate('eleves');
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : 'Suppression impossible.', 'error');
+                        } finally {
+                          setBusyAction(false);
+                        }
+                      },
+                    })
+                  }
+                  className="inline-flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-100 whitespace-nowrap disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Supprimer</span>
+                </button>
+              )}
             </>
           )}
           <button
@@ -1328,6 +1368,7 @@ export const FicheEleveScreen: React.FC = () => {
         </div>
       )}
       <InviteLinkModal target={inviteTarget} onClose={() => setInviteTarget(null)} />
+      <ConfirmDeleteModal config={confirmDelete} onClose={() => setConfirmDelete(null)} />
     </div>
   );
 };

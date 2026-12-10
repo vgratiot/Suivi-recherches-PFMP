@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Download,
   Link2,
   Mail,
@@ -7,6 +8,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { ConfirmDeleteConfig, ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { InviteLinkModal, InviteTarget } from '../components/InviteLinkModal';
 import { roleLabel, useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
@@ -15,8 +17,9 @@ import { downloadTextFile, formatDateFR, formatDateTimeFR } from '../utils/helpe
 
 export const AdministrationScreen: React.FC = () => {
   const { state, refreshState, currentUser, navigate, notify } = useApp();
-  const [tab, setTab] = useState<'classes' | 'comptes' | 'journal' | 'sauvegarde'>('classes');
+  const [tab, setTab] = useState<'classes' | 'comptes' | 'journal' | 'sauvegarde' | 'suppression'>('classes');
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteConfig | null>(null);
 
   // Création classe
   const [clsNom, setClsNom] = useState('');
@@ -84,17 +87,58 @@ export const AdministrationScreen: React.FC = () => {
     }
   };
 
-  const handleDeleteClasse = async (classeId: string) => {
-    setBusy(true);
-    try {
-      await dataService.deleteClasse(classeId, currentUser.id);
-      await refreshState();
-      notify('Classe supprimée.', 'info');
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Suppression impossible.', 'error');
-    } finally {
-      setBusy(false);
+  const requestDeleteClasse = (classeId: string) => {
+    const cls = state.classes.find((c) => c.id === classeId);
+    if (!cls) return;
+    const elevesCount = state.eleves.filter((e) => e.classeId === classeId).length;
+    const groupesCount = state.groupes.filter((g) => g.classeId === classeId).length;
+
+    if (elevesCount > 0 && !isAdmin) {
+      notify(
+        `Impossible de supprimer « ${cls.nom} » : ${elevesCount} élève(s) y sont encore rattachés. Déplacez-les d’abord ou demandez à un administrateur.`,
+        'error'
+      );
+      return;
     }
+
+    setConfirmDelete({
+      title: `Supprimer la classe « ${cls.nom} »`,
+      description:
+        elevesCount > 0
+          ? `Attention : cette classe contient encore ${elevesCount} élève(s). En confirmant, la classe, ses groupes et l’ensemble des dossiers élèves associés seront définitivement supprimés.`
+          : `Vous êtes sur le point de supprimer définitivement la classe « ${cls.nom} » ainsi que ses groupes pédagogiques.`,
+      details: [
+        `Classe : ${cls.nom} (${cls.niveau} · ${cls.anneeScolaire})`,
+        `Groupes pédagogiques supprimés : ${groupesCount}`,
+        ...(elevesCount > 0
+          ? [
+              `Élèves supprimés définitivement : ${elevesCount} (avec leurs documents, fichiers joints, demandes et historiques)`,
+            ]
+          : ['Aucun élève rattaché à cette classe']),
+      ],
+      confirmLabel: 'Supprimer la classe',
+      onConfirm: async () => {
+        setBusy(true);
+        try {
+          if (elevesCount > 0) {
+            const res = await dataService.deleteClasseWithData(classeId, currentUser.id);
+            await refreshState();
+            notify(
+              `Classe « ${cls.nom} » supprimée (${res.deletedEleves} élève(s), ${res.deletedGroupes} groupe(s)).`,
+              'info'
+            );
+          } else {
+            await dataService.deleteClasse(classeId, currentUser.id);
+            await refreshState();
+            notify(`Classe « ${cls.nom} » supprimée.`, 'info');
+          }
+        } catch (err) {
+          notify(err instanceof Error ? err.message : 'Suppression impossible.', 'error');
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
   };
 
   const handleCreateGroupe = async (e: React.FormEvent) => {
@@ -268,6 +312,7 @@ export const AdministrationScreen: React.FC = () => {
             { id: 'comptes', label: 'Comptes & Pré-inscriptions' },
             { id: 'journal', label: `Journal (${state.journal.length})` },
             { id: 'sauvegarde', label: 'Sauvegardes' },
+            ...(isAdmin ? ([{ id: 'suppression', label: 'Suppression données' }] as const) : []),
           ] as const
         ).map((item) => (
           <button
@@ -275,7 +320,13 @@ export const AdministrationScreen: React.FC = () => {
             type="button"
             onClick={() => setTab(item.id)}
             className={`px-3 sm:px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-              tab === item.id ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              tab === item.id
+                ? item.id === 'suppression'
+                  ? 'bg-red-600 text-white shadow-sm'
+                  : 'bg-white text-[#17365D] shadow-sm'
+                : item.id === 'suppression'
+                  ? 'text-red-700 hover:bg-red-50'
+                  : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             {item.label}
@@ -318,9 +369,13 @@ export const AdministrationScreen: React.FC = () => {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => handleDeleteClasse(cls.id)}
+                          onClick={() => requestDeleteClasse(cls.id)}
                           className="p-1.5 rounded text-red-600 hover:bg-red-50 disabled:opacity-50"
-                          title="Supprimer la classe"
+                          title={
+                            isAdmin && count > 0
+                              ? 'Supprimer la classe et ses élèves (avec confirmation)'
+                              : 'Supprimer la classe'
+                          }
                           aria-label={`Supprimer ${cls.nom}`}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -909,7 +964,216 @@ export const AdministrationScreen: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Onglet Suppression données (Administrateur uniquement) */}
+      {tab === 'suppression' && isAdmin && (() => {
+        const archivedCount = state.eleves.filter((e) => e.statut === 'archive').length;
+        const snapshotsCount = (state.importSnapshots ?? []).length;
+        const historiquesCount = state.historiqueClasses.length;
+
+        return (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-red-200 bg-red-50/80 p-4 sm:p-5 flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="text-xs sm:text-sm text-red-900 space-y-1">
+                <p className="font-semibold">Zone de suppression administrateur — Opérations irréversibles</p>
+                <p>
+                  Avant toute suppression massive, il est vivement recommandé de télécharger une sauvegarde JSON complète depuis le bouton <strong>Exporter les données (JSON)</strong> en haut de la page.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {/* Carte Classes */}
+              <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Données des classes</h2>
+                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                    Supprime toutes les classes, leurs groupes pédagogiques et les dossiers élèves qui y sont rattachés.
+                  </p>
+                  <div className="mt-3 rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1 tabular-nums">
+                    <p>Classes : <strong>{state.classes.length}</strong></p>
+                    <p>Groupes : <strong>{state.groupes.length}</strong></p>
+                    <p>Élèves rattachés : <strong>{state.eleves.length}</strong></p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy || (state.classes.length === 0 && state.groupes.length === 0)}
+                  onClick={() =>
+                    setConfirmDelete({
+                      title: 'Supprimer toutes les classes',
+                      description:
+                        'Cette action supprimera définitivement toutes les classes, tous les groupes pédagogiques, ainsi que tous les élèves rattachés et leurs données.',
+                      details: [
+                        `Classes supprimées : ${state.classes.length}`,
+                        `Groupes supprimés : ${state.groupes.length}`,
+                        `Élèves supprimés (actifs et archivés) : ${state.eleves.length}`,
+                        `Documents et demandes supprimés : ${state.documents.length} document(s), ${state.demandes.length} demande(s)`,
+                      ],
+                      confirmLabel: 'Supprimer toutes les classes',
+                      onConfirm: async () => {
+                        setBusy(true);
+                        try {
+                          const res = await dataService.deleteAllClassesAndGroupes(currentUser.id);
+                          await refreshState();
+                          notify(
+                            `Suppression terminée : ${res.deletedClasses} classe(s), ${res.deletedGroupes} groupe(s), ${res.deletedEleves} élève(s).`,
+                            'info'
+                          );
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : 'Erreur lors de la suppression.', 'error');
+                        } finally {
+                          setBusy(false);
+                        }
+                      },
+                    })
+                  }
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Supprimer toutes les classes</span>
+                </button>
+              </div>
+
+              {/* Carte Élèves */}
+              <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Données des élèves</h2>
+                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                    Supprime tous les dossiers élèves (actifs et archivés), leurs documents, fichiers joints, demandes de stage et comptes élèves, tout en conservant les classes.
+                  </p>
+                  <div className="mt-3 rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1 tabular-nums">
+                    <p>Élèves (total) : <strong>{state.eleves.length}</strong></p>
+                    <p>Documents : <strong>{state.documents.length}</strong></p>
+                    <p>Demandes de stage : <strong>{state.demandes.length}</strong></p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy || state.eleves.length === 0}
+                  onClick={() =>
+                    setConfirmDelete({
+                      title: 'Supprimer tous les élèves',
+                      description:
+                        'Cette action supprimera définitivement tous les élèves (actifs et archivés), leurs documents déposés, demandes de stage, historiques et comptes élèves. Les classes et comptes encadrants seront conservés.',
+                      details: [
+                        `Dossiers élèves supprimés : ${state.eleves.length}`,
+                        `Documents et fichiers joints supprimés : ${state.documents.length} fiche(s) document`,
+                        `Demandes de stage supprimées : ${state.demandes.length}`,
+                      ],
+                      confirmLabel: 'Supprimer tous les élèves',
+                      onConfirm: async () => {
+                        setBusy(true);
+                        try {
+                          const count = await dataService.deleteAllElevesAndData(currentUser.id);
+                          await refreshState();
+                          notify(`Suppression terminée : ${count} dossier(s) élève(s) supprimé(s).`, 'info');
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : 'Erreur lors de la suppression.', 'error');
+                        } finally {
+                          setBusy(false);
+                        }
+                      },
+                    })
+                  }
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Supprimer tous les élèves</span>
+                </button>
+              </div>
+
+              {/* Carte Archives */}
+              <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Données archivées</h2>
+                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                    Supprime les dossiers d’élèves archivés ou purge également l’historique des changements de classe et les instantanés d’import Pronote.
+                  </p>
+                  <div className="mt-3 rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1 tabular-nums">
+                    <p>Élèves archivés : <strong>{archivedCount}</strong></p>
+                    <p>Historiques de classes : <strong>{historiquesCount}</strong></p>
+                    <p>Instantanés d’import : <strong>{snapshotsCount}</strong></p>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={busy || archivedCount === 0}
+                    onClick={() =>
+                      setConfirmDelete({
+                        title: 'Supprimer les élèves archivés',
+                        description:
+                          'Cette action supprimera définitivement tous les dossiers élèves marqués comme archivés ainsi que leurs documents, fichiers et demandes de stage. Les élèves actifs ne sont pas touchés.',
+                        details: [
+                          `Dossiers archivés à supprimer : ${archivedCount}`,
+                        ],
+                        confirmLabel: `Supprimer les ${archivedCount} archive(s)`,
+                        onConfirm: async () => {
+                          setBusy(true);
+                          try {
+                            const count = await dataService.deleteArchivedEleves(currentUser.id);
+                            await refreshState();
+                            notify(`${count} dossier(s) élève(s) archivé(s) supprimé(s).`, 'info');
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : 'Erreur lors de la suppression.', 'error');
+                          } finally {
+                            setBusy(false);
+                          }
+                        },
+                      })
+                    }
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Supprimer les élèves archivés ({archivedCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy || (archivedCount === 0 && historiquesCount === 0 && snapshotsCount === 0)}
+                    onClick={() =>
+                      setConfirmDelete({
+                        title: 'Purger toutes les archives & historiques',
+                        description:
+                          'Cette action supprimera définitivement les élèves archivés, l’intégralité de l’historique des changements de classe ainsi que les instantanés permettant d’annuler un import CSV.',
+                        details: [
+                          `Élèves archivés supprimés : ${archivedCount}`,
+                          `Historiques de classes supprimés : ${historiquesCount}`,
+                          `Instantanés d’import Pronote purgés : ${snapshotsCount}`,
+                        ],
+                        confirmLabel: 'Purger toutes les archives',
+                        onConfirm: async () => {
+                          setBusy(true);
+                          try {
+                            const res = await dataService.purgeArchivesAndHistories(currentUser.id);
+                            await refreshState();
+                            notify(
+                              `Archives purgées : ${res.deletedArchivedEleves} élève(s) archivé(s), ${res.deletedHistoriques} historique(s), ${res.clearedSnapshots} instantané(s).`,
+                              'info'
+                            );
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : 'Erreur lors de la purge.', 'error');
+                          } finally {
+                            setBusy(false);
+                          }
+                        },
+                      })
+                    }
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Purger toutes les archives</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       <InviteLinkModal target={inviteTarget} onClose={() => setInviteTarget(null)} />
+      <ConfirmDeleteModal config={confirmDelete} onClose={() => setConfirmDelete(null)} />
     </div>
   );
 };

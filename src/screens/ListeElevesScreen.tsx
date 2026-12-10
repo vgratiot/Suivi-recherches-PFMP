@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, Link2, Plus, Search, X } from 'lucide-react';
+import { Download, FileSpreadsheet, Link2, Plus, Search, Trash2, X } from 'lucide-react';
+import { ConfirmDeleteConfig, ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { InviteLinkModal, InviteTarget } from '../components/InviteLinkModal';
 import { DocumentStatusBadge, FeuTricoloreBadge } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
@@ -47,6 +48,13 @@ export const ListeElevesScreen: React.FC = () => {
   const [creating, setCreating] = useState(false);
   const [openInviteAfterCreate, setOpenInviteAfterCreate] = useState(true);
   const [inviteTarget, setInviteTarget] = useState<InviteTarget | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteConfig | null>(null);
+
+  const isAdmin = currentUser?.role === 'admin';
+  const archivedCount = useMemo(
+    () => accessibleEleves.filter((e) => e.statut === 'archive').length,
+    [accessibleEleves]
+  );
 
   const professeurs = useMemo(
     () => state.utilisateurs.filter((u) => u.role === 'professeur' && u.statut === 'actif'),
@@ -204,6 +212,33 @@ export const ListeElevesScreen: React.FC = () => {
             <Download className="h-4 w-4 text-[#17365D]" aria-hidden="true" />
             <span>Export PDF</span>
           </button>
+          {isAdmin && archivedCount > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setConfirmDelete({
+                  title: 'Supprimer les élèves archivés',
+                  description:
+                    'Cette action supprimera définitivement tous les dossiers élèves marqués comme archivés ainsi que leurs documents, fichiers joints et demandes de stage.',
+                  details: [`Dossiers archivés concernés : ${archivedCount}`],
+                  confirmLabel: `Supprimer les ${archivedCount} archive(s)`,
+                  onConfirm: async () => {
+                    try {
+                      const count = await dataService.deleteArchivedEleves(currentUser!.id);
+                      await refreshState();
+                      notify(`${count} dossier(s) archivé(s) supprimé(s) définitivement.`, 'info');
+                    } catch (err) {
+                      notify(err instanceof Error ? err.message : 'Suppression impossible.', 'error');
+                    }
+                  },
+                })
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-100 whitespace-nowrap flex-1 sm:flex-none"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>Purger archives ({archivedCount})</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -366,6 +401,39 @@ export const ListeElevesScreen: React.FC = () => {
                           <span>Lien compte</span>
                         </button>
                       )}
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmDelete({
+                              title: `Supprimer ${u?.prenom ?? ''} ${u?.nom ?? 'cet élève'}`.trim(),
+                              description:
+                                'Vous êtes sur le point de supprimer définitivement ce dossier élève et toutes ses données associées.',
+                              details: [
+                                `Classe : ${cls?.nom ?? '—'}`,
+                                `Documents supprimés : ${accessibleDocuments.filter((d) => d.eleveId === el.id).length} fiche(s) document`,
+                                `Demandes de stage supprimées : ${dems.length}`,
+                                'Le compte de connexion élève associé sera également supprimé.',
+                              ],
+                              confirmLabel: 'Supprimer l’élève',
+                              onConfirm: async () => {
+                                try {
+                                  await dataService.deleteElevePermanently(el.id, currentUser!.id);
+                                  await refreshState();
+                                  notify('Dossier élève supprimé définitivement.', 'info');
+                                } catch (err) {
+                                  notify(err instanceof Error ? err.message : 'Suppression impossible.', 'error');
+                                }
+                              },
+                            })
+                          }
+                          className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white p-2.5 text-red-600 hover:bg-red-50 shrink-0"
+                          title="Supprimer définitivement cet élève"
+                          aria-label={`Supprimer ${u?.prenom ?? ''} ${u?.nom ?? ''}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -471,6 +539,39 @@ export const ListeElevesScreen: React.FC = () => {
                             >
                               Ouvrir
                             </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmDelete({
+                                    title: `Supprimer ${u?.prenom ?? ''} ${u?.nom ?? 'cet élève'}`.trim(),
+                                    description:
+                                      'Vous êtes sur le point de supprimer définitivement ce dossier élève et toutes ses données associées.',
+                                    details: [
+                                      `Classe : ${cls?.nom ?? '—'}`,
+                                      `Documents supprimés : ${accessibleDocuments.filter((d) => d.eleveId === el.id).length} fiche(s) document`,
+                                      `Demandes de stage supprimées : ${dems.length}`,
+                                      'Le compte de connexion élève associé sera également supprimé.',
+                                    ],
+                                    confirmLabel: 'Supprimer l’élève',
+                                    onConfirm: async () => {
+                                      try {
+                                        await dataService.deleteElevePermanently(el.id, currentUser!.id);
+                                        await refreshState();
+                                        notify('Dossier élève supprimé définitivement.', 'info');
+                                      } catch (err) {
+                                        notify(err instanceof Error ? err.message : 'Suppression impossible.', 'error');
+                                      }
+                                    },
+                                  })
+                                }
+                                title="Supprimer définitivement cet élève"
+                                aria-label={`Supprimer ${u?.prenom ?? ''} ${u?.nom ?? ''}`}
+                                className="rounded-md p-1.5 text-red-600 hover:bg-red-50 transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -657,6 +758,7 @@ export const ListeElevesScreen: React.FC = () => {
         </div>
       )}
       <InviteLinkModal target={inviteTarget} onClose={() => setInviteTarget(null)} />
+      <ConfirmDeleteModal config={confirmDelete} onClose={() => setConfirmDelete(null)} />
     </div>
   );
 };
