@@ -1,7 +1,81 @@
 import React, { useState } from 'react';
-import { BookOpen, Check, Copy, Download, FileText, PhoneCall } from 'lucide-react';
+import { BookOpen, Check, Copy, Download, Eye, FileText, PhoneCall } from 'lucide-react';
+import { PdfFicheTarget, PdfViewerModal } from '../components/PdfViewerModal';
 import { useApp } from '../context/AppContext';
 import { downloadTextFile } from '../utils/helpers';
+
+const FICHES_TECHNIQUES = [
+  {
+    id: 'fiche-1',
+    numero: 1,
+    badge: 'Fiche 1',
+    titre: 'Rédiger son CV',
+    pages: '4 pages • PDF',
+    resume: 'Conseils sur le fond et la forme, exemples de présentation et fiche préparatoire pour structurer son CV.',
+    url: '/assets/aistudio/FICHE_1-DRS-R_diger_son_CV_a70d9ccd.pdf',
+    fileName: 'FICHE_1-DRS-Rediger_son_CV.pdf',
+  },
+  {
+    id: 'fiche-2',
+    numero: 2,
+    badge: 'Fiche 2',
+    titre: 'Rédiger sa lettre de motivation',
+    pages: '4 pages • PDF',
+    resume: 'Règles de rédaction sur le fond et la forme, exemples de mise en page et tableau préparatoire.',
+    url: '/assets/aistudio/FICHE_2-DRS-R_diger_Lettre_de_motivation_6dae846a.pdf',
+    fileName: 'FICHE_2-DRS-Rediger_Lettre_de_motivation.pdf',
+  },
+  {
+    id: 'fiche-3',
+    numero: 3,
+    badge: 'Fiche 3',
+    titre: 'Techniques de recherche de stage',
+    pages: '4 pages • PDF',
+    resume: 'Bilan des démarches administratives PFMP, sources pour identifier des entreprises et carte de prospection.',
+    url: '/assets/aistudio/FICHE_3-DRS-Techniques_de_recherche_de_stage_3c96e154.pdf',
+    fileName: 'FICHE_3-DRS-Techniques_de_recherche_de_stage.pdf',
+  },
+  {
+    id: 'fiche-4',
+    numero: 4,
+    badge: 'Fiche 4',
+    titre: 'Rédiger une adresse postale',
+    pages: '2 pages • PDF',
+    resume: 'Normes de présentation de l’enveloppe postale et contenu du dossier de candidature à envoyer.',
+    url: '/assets/aistudio/FICHE_4-DRS-R_diger_une_adresse_postale_e8173699.pdf',
+    fileName: 'FICHE_4-DRS-Rediger_une_adresse_postale.pdf',
+  },
+  {
+    id: 'fiche-5',
+    numero: 5,
+    badge: 'Fiche 5',
+    titre: 'Organisation des recherches et utilisation du lutin',
+    pages: '1 page • PDF',
+    resume: 'Calendrier des démarches sur 3 semaines et tableau de suivi des candidatures à conserver dans le lutin.',
+    url: '/assets/aistudio/FICHE_5-DRS-Organisation_des_recherches_et_utilisation_du_lutin_01c5311c.pdf',
+    fileName: 'FICHE_5-DRS-Organisation_des_recherches_et_lutin.pdf',
+  },
+  {
+    id: 'fiche-6',
+    numero: 6,
+    badge: 'Fiche 6',
+    titre: 'Appel téléphonique',
+    pages: '2 pages • PDF',
+    resume: 'Préparation matérielle et vocale, attitude pendant la conversation et argumentaire téléphonique type.',
+    url: '/assets/aistudio/FICHE_6-DRS-Appel_t_l_phonique_d82baa09.pdf',
+    fileName: 'FICHE_6-DRS-Appel_telephonique.pdf',
+  },
+  {
+    id: 'fiche-7',
+    numero: 7,
+    badge: 'Fiche 7',
+    titre: 'Entretien',
+    pages: '2 pages • PDF',
+    resume: 'Conseils avant et pendant l’entretien face au recruteur et fiche de préparation de sa présentation.',
+    url: '/assets/aistudio/FICHE_7-DRS-Entretien_07bcd465.pdf',
+    fileName: 'FICHE_7-DRS-Entretien.pdf',
+  },
+];
 
 const MODELES_DOCUMENTS = [
   {
@@ -36,7 +110,7 @@ COMPETENCES :
 - Langues : .....................
 
 CENTRES D’INTERETS :   
--    ……………………….
+- ..............
 `,
   },
   {
@@ -155,8 +229,10 @@ const FICHES_ENTRETIEN = [
 
 export const RessourcesScreen: React.FC = () => {
   const { notify } = useApp();
-  const [tab, setTab] = useState<'modeles' | 'conseils'>('modeles');
+  const [tab, setTab] = useState<'fiches' | 'modeles' | 'conseils'>('fiches');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeFiche, setActiveFiche] = useState<PdfFicheTarget | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -169,17 +245,53 @@ export const RessourcesScreen: React.FC = () => {
     }
   };
 
+  const handleDownloadPdf = async (fiche: PdfFicheTarget) => {
+    setDownloadingId(fiche.id);
+    try {
+      const res = await fetch(fiche.url, { credentials: 'same-origin' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const contentType = res.headers.get('content-type') ?? '';
+      if (contentType.includes('text/html')) {
+        throw new Error('Réponse inattendue');
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fiche.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch {
+      notify('Téléchargement impossible pour le moment.', 'error');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#17365D]">Ressources d’aide</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Modèles de CV et lettres de motivation adaptés au dessin industriel, conseils de relance et fiches d’entretien.
+          Modèles de CV et lettres de motivation, conseils de relance et fiches d’entretien.
         </p>
       </div>
 
       {/* Onglets */}
       <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-full sm:w-fit">
+        <button
+          type="button"
+          onClick={() => setTab('fiches')}
+          className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+            tab === 'fiches' ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Fiches techniques
+        </button>
         <button
           type="button"
           onClick={() => setTab('modeles')}
@@ -199,6 +311,52 @@ export const RessourcesScreen: React.FC = () => {
           Relances &amp; Entretien
         </button>
       </div>
+
+      {/* Fiches techniques PDF */}
+      {tab === 'fiches' && (
+        <div className="space-y-3">
+          {FICHES_TECHNIQUES.map((fiche) => (
+            <div
+              key={fiche.id}
+              className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#17365D]/10 text-sm font-bold text-[#17365D]">
+                  {fiche.numero}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[#2E75B6]">{fiche.badge}</span>
+                    <span className="text-xs text-slate-400">•</span>
+                    <span className="text-xs text-slate-500">{fiche.pages}</span>
+                  </div>
+                  <h2 className="text-base font-semibold text-slate-900 mt-0.5">{fiche.titre}</h2>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{fiche.resume}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveFiche(fiche)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex-1 sm:flex-none"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Consulter</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadPdf(fiche)}
+                  disabled={downloadingId === fiche.id}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2E75B6] px-3 py-2 text-xs font-medium text-white hover:bg-[#25548C] disabled:opacity-50 flex-1 sm:flex-none"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{downloadingId === fiche.id ? 'Téléchargement…' : 'Télécharger'}</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Modèles CV / Lettres */}
       {tab === 'modeles' && (
@@ -279,6 +437,13 @@ export const RessourcesScreen: React.FC = () => {
           </div>
         </div>
       )}
+
+      <PdfViewerModal
+        fiche={activeFiche}
+        onClose={() => setActiveFiche(null)}
+        onDownload={handleDownloadPdf}
+        downloading={Boolean(activeFiche && downloadingId === activeFiche.id)}
+      />
     </div>
   );
 };
