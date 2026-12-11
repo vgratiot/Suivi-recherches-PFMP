@@ -458,13 +458,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (managed && managed.length > 0) {
         return state.classes.filter((c) => managed.includes(c.id));
       }
-      const refClasseIds = new Set(
-        state.eleves.filter((e) => e.professeurReferentId === currentUser.id).map((e) => e.classeId)
-      );
+      const refClasseIds = new Set<string>([
+        ...state.classes.filter((c) => c.professeurReferentId === currentUser.id).map((c) => c.id),
+        ...state.groupes.filter((g) => g.professeurReferentId === currentUser.id).map((g) => g.classeId),
+        ...state.eleves.filter((e) => e.professeurReferentId === currentUser.id).map((e) => e.classeId),
+      ]);
       return refClasseIds.size > 0 ? state.classes.filter((c) => refClasseIds.has(c.id)) : state.classes;
     }
     return currentEleve ? state.classes.filter((c) => c.id === currentEleve.classeId) : [];
-  }, [currentUser, currentEleve, state.classes, state.eleves]);
+  }, [currentUser, currentEleve, state.classes, state.groupes, state.eleves]);
 
   const accessibleEleves = useMemo<Eleve[]>(() => {
     if (!currentUser || currentUser.statut !== 'actif') return [];
@@ -473,10 +475,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (currentUser.role === 'professeur') {
       const classIds = new Set(accessibleClasses.map((c) => c.id));
-      return state.eleves.filter((e) => classIds.has(e.classeId) || e.professeurReferentId === currentUser.id);
+      const refGroupIds = new Set(
+        state.groupes.filter((g) => g.professeurReferentId === currentUser.id).map((g) => g.id)
+      );
+      return state.eleves.filter(
+        (e) =>
+          classIds.has(e.classeId) ||
+          e.professeurReferentId === currentUser.id ||
+          e.groupeIds.some((gid) => refGroupIds.has(gid))
+      );
     }
     return currentEleve ? [currentEleve] : [];
-  }, [currentUser, currentEleve, accessibleClasses, state.eleves]);
+  }, [currentUser, currentEleve, accessibleClasses, state.groupes, state.eleves]);
 
   const accessibleDocuments = useMemo<DocumentRecherche[]>(() => {
     const allowedIds = new Set(accessibleEleves.map((e) => e.id));

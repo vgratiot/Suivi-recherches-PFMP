@@ -145,7 +145,7 @@ export const DemandesScreen: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#17365D]">
+          <h1 className="text-2xl font-bold text-[#192F59]">
             {isStaff ? 'Suivi des demandes de stage' : 'Mes demandes de stage'}
           </h1>
           <p className="mt-1 text-sm text-slate-600 tabular-nums">
@@ -155,7 +155,7 @@ export const DemandesScreen: React.FC = () => {
         <button
           type="button"
           onClick={handleOpenNew}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E4473] whitespace-nowrap shrink-0 w-full sm:w-auto"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] whitespace-nowrap shrink-0 w-full sm:w-auto"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Nouvelle demande</span>
@@ -266,7 +266,7 @@ export const DemandesScreen: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => el && navigate('fiche_eleve', el.id)}
-                          className="font-medium text-[#17365D] hover:underline text-left"
+                          className="font-medium text-[#192F59] hover:underline text-left"
                         >
                           {u?.nom} {u?.prenom}
                         </button>
@@ -372,7 +372,7 @@ export const DemandesScreen: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => el && navigate('fiche_eleve', el.id)}
-                              className="font-medium text-slate-900 hover:text-[#2E75B6] hover:underline text-left"
+                              className="font-medium text-slate-900 hover:text-[#27874B] hover:underline text-left"
                             >
                               {u?.nom} {u?.prenom}
                             </button>
@@ -468,7 +468,7 @@ export const DemandesScreen: React.FC = () => {
         >
           <div className="w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
-              <h2 className="text-lg font-semibold text-[#17365D]">Enregistrer une demande de stage</h2>
+              <h2 className="text-lg font-semibold text-[#192F59]">Enregistrer une demande de stage</h2>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -625,7 +625,7 @@ export const DemandesScreen: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="w-full sm:w-auto rounded-lg bg-[#17365D] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#1E4473]"
+                  className="w-full sm:w-auto rounded-lg bg-[#192F59] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#162A50]"
                 >
                   Enregistrer la demande
                 </button>

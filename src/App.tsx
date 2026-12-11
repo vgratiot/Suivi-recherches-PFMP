@@ -31,11 +31,11 @@ const EmailVerificationScreen: React.FC = () => {
           alt="Logo LPO Jules Verne"
           className="h-16 w-16 mx-auto rounded-xl object-contain bg-white border border-slate-200 p-1"
         />
-        <div className="mx-auto h-12 w-12 rounded-full bg-sky-50 text-[#2E75B6] flex items-center justify-center">
+        <div className="mx-auto h-12 w-12 rounded-full bg-[#EDF8F1] text-[#27874B] flex items-center justify-center">
           <MailCheck className="h-6 w-6" aria-hidden="true" />
         </div>
         <div className="space-y-2">
-          <h1 className="text-xl font-bold text-[#17365D]">
+          <h1 className="text-xl font-bold text-[#192F59]">
             Vérifiez votre adresse email
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
@@ -57,7 +57,7 @@ const EmailVerificationScreen: React.FC = () => {
                 setBusy(false);
               }
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>J’ai vérifié mon email</span>
@@ -106,7 +106,7 @@ const PendingActivationScreen: React.FC = () => {
           <Clock className="h-6 w-6" aria-hidden="true" />
         </div>
         <div className="space-y-2">
-          <h1 className="text-xl font-bold text-[#17365D]">
+          <h1 className="text-xl font-bold text-[#192F59]">
             Compte en attente d’activation
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
@@ -141,7 +141,7 @@ const ScreenRouter: React.FC = () => {
           alt="Logo LPO Jules Verne"
           className="h-14 w-14 rounded-xl object-contain bg-white border border-slate-200 p-1"
         />
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#17365D] border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#192F59] border-t-transparent" />
         <p className="text-sm text-slate-600">Chargement de votre espace LPO Jules Verne…</p>
       </div>
     );

@@ -96,6 +96,80 @@ export function getEffectiveStageDate(
   return getEffectiveStageDateInfo(eleve, classe, groupes).date;
 }
 
+export type ReferentSource = 'eleve' | 'groupe' | 'classe' | 'aucun';
+
+export interface EffectiveReferentInfo {
+  referentId: string;
+  user?: Utilisateur;
+  source: ReferentSource;
+  groupeNom?: string;
+}
+
+export function getEffectiveReferentInfo(
+  eleve?: Eleve,
+  classe?: Classe,
+  groupes: Groupe[] = [],
+  utilisateurs: Utilisateur[] = []
+): EffectiveReferentInfo {
+  const eleveRefId = eleve?.professeurReferentId?.trim();
+  if (eleveRefId) {
+    return {
+      referentId: eleveRefId,
+      user: utilisateurs.find((u) => u.id === eleveRefId),
+      source: 'eleve',
+    };
+  }
+
+  if (eleve && eleve.groupeIds.length > 0) {
+    const groupesAvecRef = groupes
+      .filter((g) => eleve.groupeIds.includes(g.id) && Boolean(g.professeurReferentId?.trim()))
+      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    if (groupesAvecRef.length > 0 && groupesAvecRef[0].professeurReferentId) {
+      const refId = groupesAvecRef[0].professeurReferentId.trim();
+      return {
+        referentId: refId,
+        user: utilisateurs.find((u) => u.id === refId),
+        source: 'groupe',
+        groupeNom: groupesAvecRef[0].nom,
+      };
+    }
+  }
+
+  const classeRefId = classe?.professeurReferentId?.trim();
+  if (classeRefId) {
+    return {
+      referentId: classeRefId,
+      user: utilisateurs.find((u) => u.id === classeRefId),
+      source: 'classe',
+    };
+  }
+
+  return { referentId: '', user: undefined, source: 'aucun' };
+}
+
+export function getEligibleReferents(utilisateurs: Utilisateur[]): Utilisateur[] {
+  const roleOrder: Record<Utilisateur['role'], number> = {
+    professeur: 0,
+    coordinateur: 1,
+    admin: 2,
+    eleve: 3,
+  };
+  return utilisateurs
+    .filter((u) => u.statut === 'actif' && u.role !== 'eleve')
+    .sort((a, b) => {
+      const diff = roleOrder[a.role] - roleOrder[b.role];
+      if (diff !== 0) return diff;
+      const nomCmp = a.nom.localeCompare(b.nom, 'fr');
+      return nomCmp !== 0 ? nomCmp : a.prenom.localeCompare(b.prenom, 'fr');
+    });
+}
+
+export function formatReferentLabel(u: Utilisateur): string {
+  const roleSuffix =
+    u.role === 'coordinateur' ? ' (Coordinateur)' : u.role === 'admin' ? ' (Admin)' : '';
+  return `${u.prenom} ${u.nom}${roleSuffix}`;
+}
+
 export function daysUntilDate(dateStr?: string): number | null {
   const clean = (dateStr ?? '').trim().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
@@ -233,7 +307,7 @@ export function buildElevesExportRows(
     const feu = getFeuTricoloreEleve(dems);
     const cv = documents.find((d) => d.eleveId === el.id && d.type === 'CV');
     const lm = documents.find((d) => d.eleveId === el.id && d.type === 'Lettre de motivation');
-    const ref = utilisateurs.find((x) => x.id === el.professeurReferentId);
+    const ref = getEffectiveReferentInfo(el, c, groupes, utilisateurs).user;
 
     return {
       identifiantPronote: el.identifiantPronote,
@@ -273,7 +347,7 @@ export function exportElevesCSV(rows: EleveExportRow[], filename = 'suivi_stages
 export function exportElevesPDF(rows: EleveExportRow[], titre = 'Suivi des recherches de stage – Liste des élèves'): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   doc.setFontSize(14);
-  doc.setTextColor(23, 54, 93); // #17365D
+  doc.setTextColor(25, 47, 89); // #192F59 (LPO Jules Verne)
   doc.text(titre, 14, 15);
   doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
@@ -294,7 +368,7 @@ export function exportElevesPDF(rows: EleveExportRow[], titre = 'Suivi des reche
       r.referent,
     ]),
     styles: { fontSize: 8, cellPadding: 2.5 },
-    headStyles: { fillColor: [23, 54, 93], textColor: [255, 255, 255] },
+    headStyles: { fillColor: [25, 47, 89], textColor: [255, 255, 255] },
     alternateRowStyles: { fillColor: [248, 250, 252] },
   });
 

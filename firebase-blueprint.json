@@ -69,6 +69,7 @@
         "niveau": { "type": "string", "enum": ["CAP", "Bac Pro"] },
         "anneeScolaire": { "type": "string", "minLength": 4, "maxLength": 20 },
         "dateDebutStage": { "type": "string", "maxLength": 20 },
+        "professeurReferentId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -83,6 +84,7 @@
         "nom": { "type": "string", "minLength": 1, "maxLength": 80 },
         "classeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "dateDebutStage": { "type": "string", "maxLength": 20 },
+        "professeurReferentId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

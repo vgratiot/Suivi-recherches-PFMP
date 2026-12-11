@@ -9,6 +9,7 @@ import {
   Save,
   Trash2,
   Upload,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { ConfirmDeleteConfig, ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
@@ -16,7 +17,13 @@ import { InviteLinkModal, InviteTarget } from '../components/InviteLinkModal';
 import { roleLabel, useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
 import { ModeAuthentification, NiveauClasse, RoleUtilisateur } from '../types';
-import { downloadTextFile, formatDateFR, formatDateTimeFR } from '../utils/helpers';
+import {
+  downloadTextFile,
+  formatDateFR,
+  formatDateTimeFR,
+  formatReferentLabel,
+  getEligibleReferents,
+} from '../utils/helpers';
 
 export const AdministrationScreen: React.FC = () => {
   const { state, refreshState, currentUser, navigate, notify } = useApp();
@@ -29,17 +36,25 @@ export const AdministrationScreen: React.FC = () => {
   const [clsNiveau, setClsNiveau] = useState<NiveauClasse>('Bac Pro');
   const [clsAnnee, setClsAnnee] = useState('2026-2027');
   const [clsDateStage, setClsDateStage] = useState('2027-01-15');
+  const [clsReferentId, setClsReferentId] = useState('');
 
-  // Modification date stage classe
+  // Modification date stage & référent classe
   const [editingClasseDateId, setEditingClasseDateId] = useState<string | null>(null);
   const [editingClasseDateVal, setEditingClasseDateVal] = useState('');
+  const [editingClasseRefId, setEditingClasseRefId] = useState<string | null>(null);
+  const [editingClasseRefVal, setEditingClasseRefVal] = useState('');
+  const [applyClasseRefToEleves, setApplyClasseRefToEleves] = useState(true);
 
   // Création & modification groupe
   const [grpNom, setGrpNom] = useState('');
   const [grpClasseId, setGrpClasseId] = useState(state.classes[0]?.id ?? '');
   const [grpDateStage, setGrpDateStage] = useState('');
+  const [grpReferentId, setGrpReferentId] = useState('');
   const [editingGroupeDateId, setEditingGroupeDateId] = useState<string | null>(null);
   const [editingGroupeDateVal, setEditingGroupeDateVal] = useState('');
+  const [editingGroupeRefId, setEditingGroupeRefId] = useState<string | null>(null);
+  const [editingGroupeRefVal, setEditingGroupeRefVal] = useState('');
+  const [applyGroupeRefToEleves, setApplyGroupeRefToEleves] = useState(true);
 
   // Création / préinscription utilisateur
   const [usrNom, setUsrNom] = useState('');
@@ -60,6 +75,11 @@ export const AdministrationScreen: React.FC = () => {
   );
 
   const preinscriptions = state.preinscriptions ?? [];
+
+  const eligibleReferents = useMemo(
+    () => getEligibleReferents(state.utilisateurs),
+    [state.utilisateurs]
+  );
 
   const filteredJournal = useMemo(() => {
     const q = journalFilter.trim().toLowerCase();
@@ -84,11 +104,13 @@ export const AdministrationScreen: React.FC = () => {
           niveau: clsNiveau,
           anneeScolaire: clsAnnee.trim(),
           dateDebutStage: clsDateStage,
+          ...(clsReferentId ? { professeurReferentId: clsReferentId } : {}),
         },
         currentUser.id
       );
       await refreshState();
       setClsNom('');
+      setClsReferentId('');
       notify('Classe créée.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erreur lors de la création.', 'error');
@@ -165,6 +187,31 @@ export const AdministrationScreen: React.FC = () => {
     }
   };
 
+  const handleSaveClasseReferent = async (classeId: string, nextRefId: string, applyToEleves: boolean) => {
+    setBusy(true);
+    try {
+      await dataService.updateClasse(
+        classeId,
+        { professeurReferentId: nextRefId, applyToEleves },
+        currentUser.id
+      );
+      await refreshState();
+      setEditingClasseRefId(null);
+      notify(
+        nextRefId
+          ? applyToEleves
+            ? 'Professeur référent de la classe et de ses élèves mis à jour.'
+            : 'Professeur référent de la classe mis à jour.'
+          : 'Professeur référent de la classe retiré.',
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur lors de la mise à jour du référent.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCreateGroupe = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetClasseId = grpClasseId || state.classes[0]?.id;
@@ -179,12 +226,14 @@ export const AdministrationScreen: React.FC = () => {
           nom: grpNom.trim(),
           classeId: targetClasseId,
           ...(grpDateStage ? { dateDebutStage: grpDateStage } : {}),
+          ...(grpReferentId ? { professeurReferentId: grpReferentId } : {}),
         },
         currentUser.id
       );
       await refreshState();
       setGrpNom('');
       setGrpDateStage('');
+      setGrpReferentId('');
       notify('Groupe créé.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erreur lors de la création du groupe.', 'error');
@@ -207,6 +256,31 @@ export const AdministrationScreen: React.FC = () => {
       );
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erreur lors de la mise à jour.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveGroupeReferent = async (groupeId: string, nextRefId: string, applyToEleves: boolean) => {
+    setBusy(true);
+    try {
+      await dataService.updateGroupe(
+        groupeId,
+        { professeurReferentId: nextRefId, applyToEleves },
+        currentUser.id
+      );
+      await refreshState();
+      setEditingGroupeRefId(null);
+      notify(
+        nextRefId
+          ? applyToEleves
+            ? 'Professeur référent du groupe et de ses élèves mis à jour.'
+            : 'Professeur référent du groupe mis à jour.'
+          : 'Le groupe hérite désormais du professeur référent de sa classe.',
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur lors de la mise à jour du référent.', 'error');
     } finally {
       setBusy(false);
     }
@@ -339,7 +413,7 @@ export const AdministrationScreen: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#17365D]">Administration</h1>
+          <h1 className="text-2xl font-bold text-[#192F59]">Administration</h1>
           <p className="mt-1 text-sm text-slate-600">
             Gestion des classes, groupes, comptes utilisateurs, liens de création, journal d’audit et sauvegardes Firestore.
           </p>
@@ -348,7 +422,7 @@ export const AdministrationScreen: React.FC = () => {
           type="button"
           disabled={busy}
           onClick={handleExportBackup}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E4473] whitespace-nowrap shrink-0 w-full sm:w-auto disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] whitespace-nowrap shrink-0 w-full sm:w-auto disabled:opacity-50"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           <span>Exporter les données (JSON)</span>
@@ -374,7 +448,7 @@ export const AdministrationScreen: React.FC = () => {
               tab === item.id
                 ? item.id === 'suppression'
                   ? 'bg-red-600 text-white shadow-sm'
-                  : 'bg-white text-[#17365D] shadow-sm'
+                  : 'bg-white text-[#192F59] shadow-sm'
                 : item.id === 'suppression'
                   ? 'text-red-700 hover:bg-red-50'
                   : 'text-slate-600 hover:text-slate-900'
@@ -399,6 +473,10 @@ export const AdministrationScreen: React.FC = () => {
                 {state.classes.map((cls) => {
                   const count = state.eleves.filter((e) => e.classeId === cls.id).length;
                   const isEditingDate = editingClasseDateId === cls.id;
+                  const isEditingRef = editingClasseRefId === cls.id;
+                  const clsRefUser = cls.professeurReferentId
+                    ? state.utilisateurs.find((u) => u.id === cls.professeurReferentId)
+                    : undefined;
                   return (
                     <li key={cls.id} className="py-3 space-y-2">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
@@ -408,16 +486,37 @@ export const AdministrationScreen: React.FC = () => {
                             {cls.niveau} · {cls.anneeScolaire} · Début stage :{' '}
                             <span className="font-medium text-slate-700">{formatDateFR(cls.dateDebutStage)}</span> · {count} élève(s)
                           </p>
+                          <p className="text-xs text-slate-500">
+                            Référent :{' '}
+                            <span className="font-medium text-slate-700">
+                              {clsRefUser ? `${clsRefUser.prenom} ${clsRefUser.nom}` : 'Non défini'}
+                            </span>
+                          </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => {
-                              setEditingClasseDateId(cls.id);
-                              setEditingClasseDateVal(cls.dateDebutStage ?? '');
+                              setEditingClasseRefId(isEditingRef ? null : cls.id);
+                              setEditingClasseRefVal(cls.professeurReferentId ?? '');
+                              setApplyClasseRefToEleves(true);
+                              setEditingClasseDateId(null);
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
+                          >
+                            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Référent</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingClasseDateId(isEditingDate ? null : cls.id);
+                              setEditingClasseDateVal(cls.dateDebutStage ?? '');
+                              setEditingClasseRefId(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
                           >
                             <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Modifier date</span>
@@ -426,7 +525,7 @@ export const AdministrationScreen: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => navigate('eleves')}
-                              className="text-xs font-medium text-[#2E75B6] hover:underline whitespace-nowrap"
+                              className="text-xs font-medium text-[#27874B] hover:underline whitespace-nowrap"
                               title="Déplacez d'abord les élèves avant de supprimer cette classe"
                             >
                               Déplacer les élèves
@@ -448,6 +547,56 @@ export const AdministrationScreen: React.FC = () => {
                           </button>
                         </div>
                       </div>
+                      {isEditingRef && (
+                        <div className="space-y-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="text-xs font-medium text-slate-700" htmlFor={`cls-ref-${cls.id}`}>
+                              Professeur référent :
+                            </label>
+                            <select
+                              id={`cls-ref-${cls.id}`}
+                              value={editingClasseRefVal}
+                              onChange={(e) => setEditingClasseRefVal(e.target.value)}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                            >
+                              <option value="">Aucun référent par défaut</option>
+                              {eligibleReferents.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {formatReferentLabel(p)}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleSaveClasseReferent(cls.id, editingClasseRefVal, applyClasseRefToEleves)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#192F59] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
+                            >
+                              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Enregistrer</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setEditingClasseRefId(null)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Annuler</span>
+                            </button>
+                          </div>
+                          {count > 0 && (
+                            <label className="flex items-center gap-2 text-xs text-slate-600">
+                              <input
+                                type="checkbox"
+                                checked={applyClasseRefToEleves}
+                                onChange={(e) => setApplyClasseRefToEleves(e.target.checked)}
+                              />
+                              <span>Appliquer aussi ce référent aux {count} élève(s) de la classe</span>
+                            </label>
+                          )}
+                        </div>
+                      )}
                       {isEditingDate && (
                         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
                           <label className="text-xs font-medium text-slate-700" htmlFor={`cls-date-${cls.id}`}>
@@ -464,7 +613,7 @@ export const AdministrationScreen: React.FC = () => {
                             type="button"
                             disabled={busy}
                             onClick={() => handleSaveClasseDate(cls.id)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#17365D] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#192F59] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                           >
                             <Save className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Enregistrer</span>
@@ -518,11 +667,24 @@ export const AdministrationScreen: React.FC = () => {
                   onChange={(e) => setClsDateStage(e.target.value)}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
                 />
+                <select
+                  value={clsReferentId}
+                  onChange={(e) => setClsReferentId(e.target.value)}
+                  aria-label="Professeur référent de la nouvelle classe"
+                  className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="">Professeur référent (optionnel)</option>
+                  {eligibleReferents.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {formatReferentLabel(p)}
+                    </option>
+                  ))}
+                </select>
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2E75B6] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#25548C] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#27874B] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Créer la classe</span>
@@ -540,7 +702,16 @@ export const AdministrationScreen: React.FC = () => {
                 {state.groupes.map((g) => {
                   const cls = state.classes.find((c) => c.id === g.classeId);
                   const isEditingGrpDate = editingGroupeDateId === g.id;
+                  const isEditingGrpRef = editingGroupeRefId === g.id;
                   const hasCustomDate = Boolean(g.dateDebutStage?.trim());
+                  const hasCustomRef = Boolean(g.professeurReferentId?.trim());
+                  const grpRefUser = g.professeurReferentId
+                    ? state.utilisateurs.find((u) => u.id === g.professeurReferentId)
+                    : undefined;
+                  const clsRefUser = cls?.professeurReferentId
+                    ? state.utilisateurs.find((u) => u.id === cls.professeurReferentId)
+                    : undefined;
+                  const grpElevesCount = state.eleves.filter((e) => e.groupeIds.includes(g.id)).length;
                   return (
                     <li key={g.id} className="py-2.5 space-y-2">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -549,7 +720,7 @@ export const AdministrationScreen: React.FC = () => {
                           <p className="text-xs text-slate-500 tabular-nums">
                             {cls?.nom ?? '—'} ·{' '}
                             {hasCustomDate ? (
-                              <span className="font-medium text-[#17365D]">
+                              <span className="font-medium text-[#192F59]">
                                 Début stage : {formatDateFR(g.dateDebutStage)} (spécifique)
                               </span>
                             ) : (
@@ -558,16 +729,45 @@ export const AdministrationScreen: React.FC = () => {
                               </span>
                             )}
                           </p>
+                          <p className="text-xs text-slate-500">
+                            Référent :{' '}
+                            {hasCustomRef ? (
+                              <span className="font-medium text-[#192F59]">
+                                {grpRefUser ? `${grpRefUser.prenom} ${grpRefUser.nom}` : g.professeurReferentId} (spécifique)
+                              </span>
+                            ) : clsRefUser ? (
+                              <span>
+                                Hérite de la classe ({clsRefUser.prenom} {clsRefUser.nom})
+                              </span>
+                            ) : (
+                              <span>Non défini</span>
+                            )}
+                          </p>
                         </div>
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => {
-                              setEditingGroupeDateId(g.id);
-                              setEditingGroupeDateVal(g.dateDebutStage || cls?.dateDebutStage || '');
+                              setEditingGroupeRefId(isEditingGrpRef ? null : g.id);
+                              setEditingGroupeRefVal(g.professeurReferentId ?? '');
+                              setApplyGroupeRefToEleves(true);
+                              setEditingGroupeDateId(null);
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
+                          >
+                            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Référent</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingGroupeDateId(isEditingGrpDate ? null : g.id);
+                              setEditingGroupeDateVal(g.dateDebutStage || cls?.dateDebutStage || '');
+                              setEditingGroupeRefId(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap disabled:opacity-50"
                           >
                             <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Modifier date</span>
@@ -583,6 +783,65 @@ export const AdministrationScreen: React.FC = () => {
                           </button>
                         </div>
                       </div>
+                      {isEditingGrpRef && (
+                        <div className="space-y-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={editingGroupeRefVal}
+                              onChange={(e) => setEditingGroupeRefVal(e.target.value)}
+                              aria-label={`Professeur référent pour ${g.nom}`}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                            >
+                              <option value="">Hériter de la classe</option>
+                              {eligibleReferents.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {formatReferentLabel(p)}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                handleSaveGroupeReferent(g.id, editingGroupeRefVal, applyGroupeRefToEleves)
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#192F59] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
+                            >
+                              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Enregistrer</span>
+                            </button>
+                            {hasCustomRef && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleSaveGroupeReferent(g.id, '', applyGroupeRefToEleves)}
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                              >
+                                Hériter de la classe
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setEditingGroupeRefId(null)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Annuler</span>
+                            </button>
+                          </div>
+                          {grpElevesCount > 0 && (
+                            <label className="flex items-center gap-2 text-xs text-slate-600">
+                              <input
+                                type="checkbox"
+                                checked={applyGroupeRefToEleves}
+                                onChange={(e) => setApplyGroupeRefToEleves(e.target.checked)}
+                              />
+                              <span>Appliquer aussi aux {grpElevesCount} élève(s) de ce groupe</span>
+                            </label>
+                          )}
+                        </div>
+                      )}
                       {isEditingGrpDate && (
                         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
                           <input
@@ -596,7 +855,7 @@ export const AdministrationScreen: React.FC = () => {
                             type="button"
                             disabled={busy || !editingGroupeDateVal}
                             onClick={() => handleSaveGroupeDate(g.id, editingGroupeDateVal)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#17365D] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#192F59] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                           >
                             <Save className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Enregistrer</span>
@@ -663,11 +922,24 @@ export const AdministrationScreen: React.FC = () => {
                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
                   />
                 </div>
+                <select
+                  value={grpReferentId}
+                  onChange={(e) => setGrpReferentId(e.target.value)}
+                  aria-label="Professeur référent spécifique du groupe"
+                  className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="">Professeur référent (hériter de la classe)</option>
+                  {eligibleReferents.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {formatReferentLabel(p)}
+                    </option>
+                  ))}
+                </select>
               </div>
               <button
                 type="submit"
                 disabled={busy || state.classes.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2E75B6] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#25548C] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#27874B] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Créer le groupe</span>
@@ -749,7 +1021,7 @@ export const AdministrationScreen: React.FC = () => {
                                 classeIdsGerees: u.classeIdsGerees,
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#2E75B6]/40 bg-[#F0F6FC] px-2.5 py-1.5 text-xs font-medium text-[#17365D] hover:bg-[#2E75B6] hover:text-white disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#27874B]/40 bg-[#EEF3FA] px-2.5 py-1.5 text-xs font-medium text-[#192F59] hover:bg-[#27874B] hover:text-white disabled:opacity-50"
                           >
                             <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Lien compte</span>
@@ -766,7 +1038,7 @@ export const AdministrationScreen: React.FC = () => {
                                 'Statut du compte modifié.'
                               )
                             }
-                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-[#2E75B6] hover:bg-slate-50 disabled:opacity-50"
+                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-[#27874B] hover:bg-slate-50 disabled:opacity-50"
                           >
                             {u.statut === 'actif' ? 'Désactiver' : 'Activer le compte'}
                           </button>
@@ -867,7 +1139,7 @@ export const AdministrationScreen: React.FC = () => {
                                     classeIdsGerees: u.classeIdsGerees,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 text-xs font-medium text-[#17365D] hover:underline disabled:opacity-50"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#192F59] hover:underline disabled:opacity-50"
                               >
                                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>Lien de création</span>
@@ -884,7 +1156,7 @@ export const AdministrationScreen: React.FC = () => {
                                     'Statut du compte modifié.'
                                   )
                                 }
-                                className="text-xs font-medium text-[#2E75B6] hover:underline disabled:opacity-50"
+                                className="text-xs font-medium text-[#27874B] hover:underline disabled:opacity-50"
                               >
                                 {u.statut === 'actif' ? 'Désactiver' : 'Activer le compte'}
                               </button>
@@ -961,7 +1233,7 @@ export const AdministrationScreen: React.FC = () => {
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#17365D] px-4 py-2 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#192F59] px-4 py-2 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Pré-inscrire le compte</span>
@@ -971,7 +1243,7 @@ export const AdministrationScreen: React.FC = () => {
           {preinscriptions.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#2E75B6]" aria-hidden="true" />
+                <Mail className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
                 <h3 className="text-sm font-semibold text-slate-900">
                   Pré-inscriptions en attente de création / première connexion ({preinscriptions.length})
                 </h3>
@@ -1001,7 +1273,7 @@ export const AdministrationScreen: React.FC = () => {
                             classeIdsGerees: pre.classeIdsGerees,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-md border border-[#2E75B6]/40 bg-[#F0F6FC] px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-[#2E75B6] hover:text-white disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#27874B]/40 bg-[#EEF3FA] px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-[#27874B] hover:text-white disabled:opacity-50"
                       >
                         <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{pre.inviteSentAt ? 'Renvoyer le lien' : 'Lien de création'}</span>
@@ -1044,7 +1316,7 @@ export const AdministrationScreen: React.FC = () => {
               return (
                 <div key={j.id} className="py-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-[#17365D]">
+                    <span className="font-mono font-semibold text-[#192F59]">
                       {j.action}
                       {j.annule && <span className="ml-1 text-slate-400">(annulé)</span>}
                     </span>
@@ -1083,7 +1355,7 @@ export const AdministrationScreen: React.FC = () => {
                       <td className="px-3 py-2.5 whitespace-nowrap font-medium text-slate-800">
                         {u ? `${u.prenom} ${u.nom}` : 'Système'}
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-[#17365D] whitespace-nowrap">
+                      <td className="px-3 py-2.5 font-mono text-[#192F59] whitespace-nowrap">
                         {j.action}
                         {j.annule && <span className="ml-1 text-slate-400">(annulé)</span>}
                       </td>
@@ -1111,7 +1383,7 @@ export const AdministrationScreen: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={handleExportBackup}
-              className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+              className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
               <span>Exporter les données</span>
@@ -1125,7 +1397,7 @@ export const AdministrationScreen: React.FC = () => {
                 Vérifie strictement la structure JSON et l’intégrité des relations avant de restaurer les données dans la base Firestore de l’établissement.
               </p>
             </div>
-            <label className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E75B6] px-4 py-2 text-xs font-medium text-white hover:bg-[#25548C] cursor-pointer">
+            <label className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-4 py-2 text-xs font-medium text-white hover:bg-[#1F723E] cursor-pointer">
               <Upload className="h-4 w-4" />
               <span>Importer une sauvegarde</span>
               <input

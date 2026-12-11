@@ -50,6 +50,7 @@ export interface Classe {
   niveau: NiveauClasse;
   anneeScolaire: string;
   dateDebutStage: string; // Format YYYY-MM-DD pour calcul alerte < 21 jours
+  professeurReferentId?: string;
 }
 
 export interface Groupe {
@@ -57,6 +58,7 @@ export interface Groupe {
   nom: string;
   classeId: string;
   dateDebutStage?: string; // Format YYYY-MM-DD (optionnel, surcharge la date de la classe)
+  professeurReferentId?: string;
 }
 
 export type StatutEleve = 'actif' | 'archive';

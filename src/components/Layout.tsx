@@ -151,22 +151,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#F5F6F8] text-[#161616] overflow-x-hidden">
       <div className="flex flex-1 min-h-0">
         {/* Navigation latérale sur ordinateur */}
         <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-white border-r border-slate-200 shrink-0">
-          <div className="px-4 py-4 border-b border-slate-200">
+          <div className="px-4 py-4 bg-[#192F59] text-white border-b-2 border-[#3DB166]">
             <div className="flex items-center gap-3">
               <img
                 src="/assets/aistudio/images_9499f161.jpeg"
                 alt="Logo LPO Jules Verne"
-                className="h-11 w-11 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+                className="h-11 w-11 rounded-lg object-contain bg-white p-0.5 shrink-0"
               />
               <div className="min-w-0">
-                <p className="font-display font-bold text-sm text-[#17365D] truncate">
+                <p className="font-display font-bold text-sm text-white truncate">
                   LPO Jules Verne
                 </p>
-                <p className="text-xs text-slate-500 truncate">Suivi des Stages · CAP &amp; Bac Pro</p>
+                <p className="text-xs text-[#94A8D1] truncate">Suivi des Stages · CAP &amp; Bac Pro</p>
               </div>
             </div>
           </div>
@@ -184,11 +184,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   onClick={() => handleNav(item.id)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left ${
                     isActive
-                      ? 'bg-[#17365D] text-white'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-[#192F59] text-white'
+                      : 'text-slate-700 hover:bg-[#EEF3FA] hover:text-[#192F59]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#50BD77]' : ''}`}
+                    aria-hidden="true"
+                  />
                   <span className="truncate">{item.label}</span>
                 </button>
               );
@@ -196,13 +199,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </nav>
 
           {/* Compte connecté + mot de passe + déconnexion */}
-          <div className="p-4 border-t border-slate-200 bg-slate-50/70 space-y-2">
+          <div className="p-4 border-t border-slate-200 bg-[#F5F6F8]/80 space-y-2">
             <div className="mb-2">
               <p className="text-xs text-slate-500">Compte connecté</p>
               <p className="text-sm font-semibold text-slate-900 truncate">
                 {currentUser.prenom} {currentUser.nom}
               </p>
-              <p className="text-xs font-medium text-[#2E75B6]">{roleLabel(currentUser.role)}</p>
+              <p className="text-xs font-semibold text-[#27874B]">{roleLabel(currentUser.role)}</p>
               <p className="text-[11px] text-slate-500 truncate mt-0.5">{currentUser.email}</p>
             </div>
             <button
@@ -227,12 +230,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Contenu principal + header mobile */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Header mobile / tablette */}
-          <header className="lg:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2">
+          <header className="lg:hidden sticky top-0 z-30 bg-[#192F59] text-white border-b-2 border-[#3DB166] px-3 py-1.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-white hover:bg-white/10"
                 aria-label="Ouvrir le menu"
               >
                 <Menu className="h-5 w-5" />
@@ -240,13 +243,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <img
                 src="/assets/aistudio/images_9499f161.jpeg"
                 alt="Logo LPO Jules Verne"
-                className="h-8 w-8 rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+                className="h-8 w-8 rounded-md object-contain bg-white p-0.5 shrink-0"
               />
               <div className="min-w-0">
-                <span className="font-display font-bold text-sm text-[#17365D] whitespace-nowrap truncate block leading-tight">
+                <span className="font-display font-bold text-sm text-white whitespace-nowrap truncate block leading-tight">
                   LPO Jules Verne
                 </span>
-                <span className="text-[11px] text-slate-500 whitespace-nowrap truncate hidden sm:block leading-tight">
+                <span className="text-[11px] text-[#94A8D1] whitespace-nowrap truncate hidden sm:block leading-tight">
                   Suivi des Stages
                 </span>
               </div>
@@ -255,11 +258,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <button
               type="button"
               onClick={signOut}
-              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-white/25 bg-white/10 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
               title="Se déconnecter"
             >
               <span>{roleLabel(currentUser.role)}</span>
-              <LogOut className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 text-[#50BD77]" aria-hidden="true" />
             </button>
           </header>
 
@@ -272,16 +275,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 aria-hidden="true"
               />
               <div className="relative w-72 max-w-[85vw] bg-white h-full flex flex-col shadow-xl">
-                <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div className="px-4 py-4 bg-[#192F59] text-white border-b-2 border-[#3DB166] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <img
                       src="/assets/aistudio/images_9499f161.jpeg"
                       alt="Logo LPO Jules Verne"
-                      className="h-10 w-10 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+                      className="h-10 w-10 rounded-lg object-contain bg-white p-0.5 shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="font-display font-bold text-sm text-[#17365D] truncate">LPO Jules Verne</p>
-                      <p className="text-xs text-slate-500 truncate">
+                      <p className="font-display font-bold text-sm text-white truncate">LPO Jules Verne</p>
+                      <p className="text-xs text-[#94A8D1] truncate">
                         {currentUser.prenom} {currentUser.nom} · {roleLabel(currentUser.role)}
                       </p>
                     </div>
@@ -289,7 +292,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                    className="p-2 rounded-lg text-white/80 hover:bg-white/10 hover:text-white"
                     aria-label="Fermer le menu"
                   >
                     <X className="h-5 w-5" />
@@ -307,11 +310,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                         onClick={() => handleNav(item.id)}
                         className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-left ${
                           isActive
-                            ? 'bg-[#17365D] text-white'
-                            : 'text-slate-700 hover:bg-slate-100'
+                            ? 'bg-[#192F59] text-white'
+                            : 'text-slate-700 hover:bg-[#EEF3FA] hover:text-[#192F59]'
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#50BD77]' : ''}`}
+                          aria-hidden="true"
+                        />
                         <span>{item.label}</span>
                       </button>
                     );
@@ -336,7 +342,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       setMobileMenuOpen(false);
                       signOut();
                     }}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2.5 text-sm font-medium text-white"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#162A50]"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     <span>Se déconnecter</span>
@@ -362,7 +368,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         >
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-semibold text-[#17365D]">
+              <h2 className="text-base sm:text-lg font-semibold text-[#192F59]">
                 {needsPasswordSetup ? 'Définir votre mot de passe' : 'Mot de passe de connexion'}
               </h2>
               <button
@@ -417,7 +423,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <button
                   type="submit"
                   disabled={savingPwd}
-                  className="rounded-lg bg-[#17365D] px-4 py-2 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                  className="rounded-lg bg-[#192F59] px-4 py-2 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                 >
                   {savingPwd ? 'Enregistrement…' : 'Enregistrer le mot de passe'}
                 </button>

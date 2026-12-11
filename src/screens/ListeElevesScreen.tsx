@@ -11,7 +11,10 @@ import {
   exportElevesCSV,
   exportElevesPDF,
   formatDateFR,
+  formatReferentLabel,
+  getEffectiveReferentInfo,
   getEffectiveStageDateInfo,
+  getEligibleReferents,
   getFeuTricoloreEleve,
 } from '../utils/helpers';
 
@@ -45,9 +48,7 @@ export const ListeElevesScreen: React.FC = () => {
   const [newGroupeId, setNewGroupeId] = useState('');
   const [newDateDebutStage, setNewDateDebutStage] = useState('');
   const [newProjet, setNewProjet] = useState('');
-  const [newReferentId, setNewReferentId] = useState(
-    state.utilisateurs.find((u) => u.role === 'professeur')?.id ?? currentUser?.id ?? ''
-  );
+  const [newReferentId, setNewReferentId] = useState('');
   const [creating, setCreating] = useState(false);
   const [openInviteAfterCreate, setOpenInviteAfterCreate] = useState(true);
   const [inviteTarget, setInviteTarget] = useState<InviteTarget | null>(null);
@@ -60,7 +61,7 @@ export const ListeElevesScreen: React.FC = () => {
   );
 
   const professeurs = useMemo(
-    () => state.utilisateurs.filter((u) => u.role === 'professeur' && u.statut === 'actif'),
+    () => getEligibleReferents(state.utilisateurs),
     [state.utilisateurs]
   );
 
@@ -195,7 +196,7 @@ export const ListeElevesScreen: React.FC = () => {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#17365D]">Liste des élèves</h1>
+          <h1 className="text-2xl font-bold text-[#192F59]">Liste des élèves</h1>
           <p className="mt-1 text-sm text-slate-600 tabular-nums">
             {filteredEleves.length} élève(s) affiché(s) sur {accessibleEleves.length}
           </p>
@@ -214,7 +215,7 @@ export const ListeElevesScreen: React.FC = () => {
             onClick={handleExportPDF}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap flex-1 sm:flex-none"
           >
-            <Download className="h-4 w-4 text-[#17365D]" aria-hidden="true" />
+            <Download className="h-4 w-4 text-[#192F59]" aria-hidden="true" />
             <span>Export PDF</span>
           </button>
           {isAdmin && archivedCount > 0 && (
@@ -250,7 +251,7 @@ export const ListeElevesScreen: React.FC = () => {
               setNewClasseId(accessibleClasses[0]?.id ?? '');
               setShowCreateModal(true);
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E4473] whitespace-nowrap w-full sm:w-auto"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] whitespace-nowrap w-full sm:w-auto"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Nouvel élève</span>
@@ -267,7 +268,7 @@ export const ListeElevesScreen: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher par nom, ID Pronote, projet…"
-            className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-[#27874B] focus:outline-none"
           />
         </div>
 
@@ -278,7 +279,7 @@ export const ListeElevesScreen: React.FC = () => {
             setGroupeFilter('all');
           }}
           aria-label="Filtrer par classe"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#27874B] focus:outline-none"
         >
           <option value="all">Toutes les classes</option>
           {accessibleClasses.map((c) => (
@@ -292,7 +293,7 @@ export const ListeElevesScreen: React.FC = () => {
           value={groupeFilter}
           onChange={(e) => setGroupeFilter(e.target.value)}
           aria-label="Filtrer par groupe"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#27874B] focus:outline-none"
         >
           <option value="all">Tous les groupes</option>
           {groupesForClasseFilter.map((g) => (
@@ -307,7 +308,7 @@ export const ListeElevesScreen: React.FC = () => {
             value={feuFilter}
             onChange={(e) => setFeuFilter(e.target.value as 'all' | FeuTricolore)}
             aria-label="Filtrer par statut de recherche"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#27874B] focus:outline-none"
           >
             <option value="all">Tous statuts</option>
             <option value="vert">Stage confirmé</option>
@@ -318,7 +319,7 @@ export const ListeElevesScreen: React.FC = () => {
             value={dossierFilter}
             onChange={(e) => setDossierFilter(e.target.value as 'actif' | 'archive' | 'all')}
             aria-label="Statut du dossier"
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-[#27874B] focus:outline-none"
           >
             <option value="actif">Actifs</option>
             <option value="archive">Archivés</option>
@@ -352,6 +353,7 @@ export const ListeElevesScreen: React.FC = () => {
                 const canSendInvite =
                   currentUser && currentUser.role !== 'eleve' && Boolean(studentEmail) && !el.ownerUid;
                 const stageInfo = getEffectiveStageDateInfo(el, cls, state.groupes);
+                const ref = getEffectiveReferentInfo(el, cls, state.groupes, state.utilisateurs).user;
 
                 return (
                   <div key={el.id} className="p-4 space-y-3">
@@ -365,9 +367,10 @@ export const ListeElevesScreen: React.FC = () => {
                         </p>
                         <p className="text-xs text-slate-500">
                           {cls?.nom ?? '—'} {grps.length > 0 ? `· ${grps.map((g) => g.nom).join(', ')}` : ''}
+                          {ref ? ` · Réf. ${ref.prenom} ${ref.nom}` : ''}
                         </p>
                         {(stageInfo.source === 'eleve' || stageInfo.source === 'groupe') && (
-                          <p className="text-[11px] font-medium text-[#17365D] mt-0.5 tabular-nums">
+                          <p className="text-[11px] font-medium text-[#192F59] mt-0.5 tabular-nums">
                             Stage : {formatDateFR(stageInfo.date)} ({stageInfo.source === 'eleve' ? 'date élève' : stageInfo.groupeNom})
                           </p>
                         )}
@@ -390,7 +393,7 @@ export const ListeElevesScreen: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => navigate('fiche_eleve', el.id)}
-                        className="flex-1 rounded-lg bg-[#F0F6FC] py-2.5 text-xs font-semibold text-[#17365D] hover:bg-[#2E75B6] hover:text-white transition-colors"
+                        className="flex-1 rounded-lg bg-[#EEF3FA] py-2.5 text-xs font-semibold text-[#192F59] hover:bg-[#27874B] hover:text-white transition-colors"
                       >
                         Ouvrir la fiche élève
                       </button>
@@ -406,7 +409,7 @@ export const ListeElevesScreen: React.FC = () => {
                               eleveId: el.id,
                             })
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#2E75B6]/40 bg-white px-3 py-2.5 text-xs font-semibold text-[#17365D] hover:bg-slate-50 shrink-0"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#27874B]/40 bg-white px-3 py-2.5 text-xs font-semibold text-[#192F59] hover:bg-slate-50 shrink-0"
                         >
                           <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Lien compte</span>
@@ -478,7 +481,7 @@ export const ListeElevesScreen: React.FC = () => {
                     const lm = accessibleDocuments.find(
                       (d) => d.eleveId === el.id && d.type === 'Lettre de motivation'
                     );
-                    const ref = state.utilisateurs.find((x) => x.id === el.professeurReferentId);
+                    const ref = getEffectiveReferentInfo(el, cls, state.groupes, state.utilisateurs).user;
                     const studentEmail = el.ownerEmail || u?.email || '';
                     const canSendInvite =
                       currentUser && currentUser.role !== 'eleve' && Boolean(studentEmail) && !el.ownerUid;
@@ -508,7 +511,7 @@ export const ListeElevesScreen: React.FC = () => {
                             {grps.map((g) => g.nom).join(', ') || 'Aucun groupe'}
                           </div>
                           {(stageInfo.source === 'eleve' || stageInfo.source === 'groupe') && (
-                            <div className="text-[11px] font-medium text-[#17365D] tabular-nums">
+                            <div className="text-[11px] font-medium text-[#192F59] tabular-nums">
                               Stage : {formatDateFR(stageInfo.date)} ({stageInfo.source === 'eleve' ? 'élève' : stageInfo.groupeNom})
                             </div>
                           )}
@@ -543,7 +546,7 @@ export const ListeElevesScreen: React.FC = () => {
                                   })
                                 }
                                 title="Envoyer un lien de création de compte"
-                                className="inline-flex items-center gap-1 rounded-md border border-[#2E75B6]/40 bg-white px-2.5 py-1.5 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#27874B]/40 bg-white px-2.5 py-1.5 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap"
                               >
                                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>Lien compte</span>
@@ -552,7 +555,7 @@ export const ListeElevesScreen: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => navigate('fiche_eleve', el.id)}
-                              className="rounded-md bg-[#F0F6FC] px-3 py-1.5 text-xs font-medium text-[#17365D] hover:bg-[#2E75B6] hover:text-white transition-colors whitespace-nowrap"
+                              className="rounded-md bg-[#EEF3FA] px-3 py-1.5 text-xs font-medium text-[#192F59] hover:bg-[#27874B] hover:text-white transition-colors whitespace-nowrap"
                             >
                               Ouvrir
                             </button>
@@ -610,7 +613,7 @@ export const ListeElevesScreen: React.FC = () => {
         >
           <div className="w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
-              <h2 className="text-lg font-semibold text-[#17365D]">Ajouter un élève</h2>
+              <h2 className="text-lg font-semibold text-[#192F59]">Ajouter un élève</h2>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
@@ -711,9 +714,10 @@ export const ListeElevesScreen: React.FC = () => {
                   onChange={(e) => setNewReferentId(e.target.value)}
                   className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
+                  <option value="">Hériter du groupe / de la classe (si défini)</option>
                   {professeurs.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.prenom} {p.nom}
+                      {formatReferentLabel(p)}
                     </option>
                   ))}
                 </select>
@@ -777,7 +781,7 @@ export const ListeElevesScreen: React.FC = () => {
                 <button
                   type="submit"
                   disabled={creating}
-                  className="w-full sm:w-auto rounded-lg bg-[#17365D] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                  className="w-full sm:w-auto rounded-lg bg-[#192F59] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                 >
                   {creating ? 'Création…' : 'Créer l’élève'}
                 </button>

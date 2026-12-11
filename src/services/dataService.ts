@@ -439,6 +439,13 @@ class FirestoreDataService {
         const childConstraint = currentUser.eleveId
           ? where('eleveId', '==', currentUser.eleveId)
           : where('ownerUid', '==', uid);
+        const targetClasse = classesRaw.find((c) => c.id === targetEleve.classeId);
+        const targetGroupes = groupesRaw.filter((g) => targetEleve.groupeIds.includes(g.id));
+        const resolvedReferentId =
+          targetEleve.professeurReferentId?.trim() ||
+          targetGroupes.find((g) => Boolean(g.professeurReferentId?.trim()))?.professeurReferentId?.trim() ||
+          targetClasse?.professeurReferentId?.trim() ||
+          '';
         const [d, dem, h, referent] = await Promise.all([
           fsGetDocs<DocumentRecherche>(
             query(collection(db, 'documents'), childConstraint, limit(50)),
@@ -452,8 +459,8 @@ class FirestoreDataService {
             query(collection(db, 'historiqueClasses'), childConstraint, limit(50)),
             'historiqueClasses'
           ),
-          targetEleve.professeurReferentId
-            ? fsGetDoc<Utilisateur>('utilisateurs', targetEleve.professeurReferentId).catch(() => null)
+          resolvedReferentId
+            ? fsGetDoc<Utilisateur>('utilisateurs', resolvedReferentId).catch(() => null)
             : Promise.resolve(null),
         ]);
         docsRaw = d;
@@ -757,17 +764,31 @@ class FirestoreDataService {
       patch.nom === undefined &&
       patch.prenom === undefined &&
       patch.email === undefined &&
-      patch.projetProfessionnel === undefined;
+      patch.projetProfessionnel === undefined &&
+      patch.professeurReferentId === undefined;
 
-    await this.upsertJournalEntry(
-      actorUserId,
-      'GESTION_COMPTE',
-      stageDateUpdatedOnly
-        ? patch.dateDebutStage?.trim()
-          ? `Modification de la date de début de stage de ${nextPrenom} ${nextNom || eleveId} (${clip(patch.dateDebutStage, 20)}).`
-          : `Réinitialisation de la date de début de stage de ${nextPrenom} ${nextNom || eleveId} (héritage groupe/classe).`
-        : `Mise à jour de la fiche de ${nextPrenom} ${nextNom || eleveId}.`
-    );
+    const referentUpdatedOnly =
+      patch.professeurReferentId !== undefined &&
+      patch.nom === undefined &&
+      patch.prenom === undefined &&
+      patch.email === undefined &&
+      patch.projetProfessionnel === undefined &&
+      patch.dateDebutStage === undefined;
+
+    let journalMsg = `Mise à jour de la fiche de ${nextPrenom} ${nextNom || eleveId}.`;
+    if (stageDateUpdatedOnly) {
+      journalMsg = patch.dateDebutStage?.trim()
+        ? `Modification de la date de début de stage de ${nextPrenom} ${nextNom || eleveId} (${clip(patch.dateDebutStage, 20)}).`
+        : `Réinitialisation de la date de début de stage de ${nextPrenom} ${nextNom || eleveId} (héritage groupe/classe).`;
+    } else if (referentUpdatedOnly) {
+      const refId = clip(patch.professeurReferentId, 128);
+      const refUser = refId ? this.lastState.utilisateurs.find((u) => u.id === refId) : undefined;
+      journalMsg = refId
+        ? `Attribution du professeur référent ${refUser ? `${refUser.prenom} ${refUser.nom}` : refId} pour ${nextPrenom} ${nextNom || eleveId}.`
+        : `Réinitialisation du professeur référent de ${nextPrenom} ${nextNom || eleveId} (héritage groupe/classe).`;
+    }
+
+    await this.upsertJournalEntry(actorUserId, 'GESTION_COMPTE', journalMsg);
   }
 
   async archiveEleve(eleveId: string, actorUserId: string): Promise<void> {
@@ -876,12 +897,14 @@ class FirestoreDataService {
 
   async createClasse(payload: Omit<Classe, 'id'>, actorUserId: string): Promise<Classe> {
     const id = crypto.randomUUID();
+    const refId = clip(payload.professeurReferentId, 128);
     const created: Classe = {
       id,
       nom: clip(payload.nom, 80),
       niveau: payload.niveau,
       anneeScolaire: clip(payload.anneeScolaire, 20) || '2026-2027',
       dateDebutStage: clip(payload.dateDebutStage, 20),
+      ...(refId ? { professeurReferentId: refId } : {}),
     };
     await fsSetDoc('classes', id, {
       ...created,
@@ -892,7 +915,11 @@ class FirestoreDataService {
     return created;
   }
 
-  async updateClasse(classeId: string, patch: Partial<Classe>, actorUserId: string): Promise<void> {
+  async updateClasse(
+    classeId: string,
+    patch: Partial<Classe> & { applyToEleves?: boolean },
+    actorUserId: string
+  ): Promise<void> {
     const cls = await fsGetDoc<Classe>('classes', classeId);
     if (!cls) throw new Error('Classe introuvable.');
     const nextNom = patch.nom !== undefined ? clip(patch.nom, 80) : cls.nom;
@@ -903,19 +930,63 @@ class FirestoreDataService {
     if (patch.niveau !== undefined) updatePayload.niveau = patch.niveau;
     if (patch.anneeScolaire !== undefined) updatePayload.anneeScolaire = clip(patch.anneeScolaire, 20);
     if (patch.dateDebutStage !== undefined) updatePayload.dateDebutStage = clip(patch.dateDebutStage, 20);
+    if (patch.professeurReferentId !== undefined) {
+      updatePayload.professeurReferentId = clip(patch.professeurReferentId, 128);
+    }
     await fsUpdateDoc('classes', classeId, updatePayload);
+
+    let updatedElevesCount = 0;
+    if (patch.applyToEleves && patch.professeurReferentId !== undefined) {
+      const nextRefId = clip(patch.professeurReferentId, 128);
+      const elevesDansClasse = await fsGetDocs<Eleve>(
+        query(collection(db, 'eleves'), where('classeId', '==', classeId), limit(1000)),
+        'eleves'
+      );
+      const CHUNK = 400;
+      for (let i = 0; i < elevesDansClasse.length; i += CHUNK) {
+        const slice = elevesDansClasse.slice(i, i + CHUNK);
+        const batch = writeBatch(db);
+        for (const el of slice) {
+          batch.update(doc(db, 'eleves', el.id), {
+            professeurReferentId: nextRefId,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        try {
+          await batch.commit();
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, `classes/${classeId}/applyReferent`);
+        }
+      }
+      updatedElevesCount = elevesDansClasse.length;
+    }
+
     const onlyDateChanged =
       patch.dateDebutStage !== undefined &&
       patch.nom === undefined &&
       patch.niveau === undefined &&
-      patch.anneeScolaire === undefined;
-    await this.upsertJournalEntry(
-      actorUserId,
-      'GESTION_CLASSE',
-      onlyDateChanged
-        ? `Modification de la date de début de stage de la classe ${nextNom} (${clip(patch.dateDebutStage, 20) || 'non définie'}).`
-        : `Modification de la classe ${nextNom}.`
-    );
+      patch.anneeScolaire === undefined &&
+      patch.professeurReferentId === undefined;
+
+    const onlyReferentChanged =
+      patch.professeurReferentId !== undefined &&
+      patch.nom === undefined &&
+      patch.niveau === undefined &&
+      patch.anneeScolaire === undefined &&
+      patch.dateDebutStage === undefined;
+
+    let journalMsg = `Modification de la classe ${nextNom}.`;
+    if (onlyDateChanged) {
+      journalMsg = `Modification de la date de début de stage de la classe ${nextNom} (${clip(patch.dateDebutStage, 20) || 'non définie'}).`;
+    } else if (onlyReferentChanged) {
+      const nextRefId = clip(patch.professeurReferentId, 128);
+      const refUser = nextRefId ? this.lastState.utilisateurs.find((u) => u.id === nextRefId) : undefined;
+      journalMsg = nextRefId
+        ? `Modification du professeur référent de la classe ${nextNom} → ${refUser ? `${refUser.prenom} ${refUser.nom}` : nextRefId}${updatedElevesCount > 0 ? ` (appliqué à ${updatedElevesCount} élève(s))` : ''}.`
+        : `Suppression du professeur référent de la classe ${nextNom}${updatedElevesCount > 0 ? ` (appliqué à ${updatedElevesCount} élève(s))` : ''}.`;
+    }
+
+    await this.upsertJournalEntry(actorUserId, 'GESTION_CLASSE', journalMsg);
   }
 
   async deleteClasse(classeId: string, actorUserId: string): Promise<void> {
@@ -1227,11 +1298,13 @@ class FirestoreDataService {
 
     const id = crypto.randomUUID();
     const dateStage = clip(payload.dateDebutStage, 20);
+    const refId = clip(payload.professeurReferentId, 128);
     const created: Groupe = {
       id,
       nom: clip(payload.nom, 80),
       classeId: payload.classeId,
       ...(dateStage ? { dateDebutStage: dateStage } : {}),
+      ...(refId ? { professeurReferentId: refId } : {}),
     };
     await fsSetDoc('groupes', id, {
       ...created,
@@ -1242,7 +1315,11 @@ class FirestoreDataService {
     return created;
   }
 
-  async updateGroupe(groupeId: string, patch: Partial<Groupe>, actorUserId: string): Promise<void> {
+  async updateGroupe(
+    groupeId: string,
+    patch: Partial<Groupe> & { applyToEleves?: boolean },
+    actorUserId: string
+  ): Promise<void> {
     const grp = await fsGetDoc<Groupe>('groupes', groupeId);
     if (!grp) throw new Error('Groupe introuvable.');
     if (patch.classeId !== undefined && patch.classeId !== grp.classeId) {
@@ -1256,18 +1333,63 @@ class FirestoreDataService {
     if (patch.nom !== undefined) updatePayload.nom = nextNom;
     if (patch.classeId !== undefined) updatePayload.classeId = patch.classeId;
     if (patch.dateDebutStage !== undefined) updatePayload.dateDebutStage = clip(patch.dateDebutStage, 20);
+    if (patch.professeurReferentId !== undefined) {
+      updatePayload.professeurReferentId = clip(patch.professeurReferentId, 128);
+    }
     await fsUpdateDoc('groupes', groupeId, updatePayload);
+
+    let updatedElevesCount = 0;
+    if (patch.applyToEleves && patch.professeurReferentId !== undefined) {
+      const nextRefId = clip(patch.professeurReferentId, 128);
+      const elevesDansGroupe = await fsGetDocs<Eleve>(
+        query(collection(db, 'eleves'), where('groupeIds', 'array-contains', groupeId), limit(1000)),
+        'eleves'
+      );
+      const CHUNK = 400;
+      for (let i = 0; i < elevesDansGroupe.length; i += CHUNK) {
+        const slice = elevesDansGroupe.slice(i, i + CHUNK);
+        const batch = writeBatch(db);
+        for (const el of slice) {
+          batch.update(doc(db, 'eleves', el.id), {
+            professeurReferentId: nextRefId,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        try {
+          await batch.commit();
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, `groupes/${groupeId}/applyReferent`);
+        }
+      }
+      updatedElevesCount = elevesDansGroupe.length;
+    }
+
     const onlyDateChanged =
-      patch.dateDebutStage !== undefined && patch.nom === undefined && patch.classeId === undefined;
-    await this.upsertJournalEntry(
-      actorUserId,
-      'GESTION_CLASSE',
-      onlyDateChanged
-        ? patch.dateDebutStage?.trim()
-          ? `Modification de la date de début de stage du groupe ${nextNom} (${clip(patch.dateDebutStage, 20)}).`
-          : `Réinitialisation de la date de début de stage du groupe ${nextNom} (héritage de la classe).`
-        : `Modification du groupe ${nextNom}.`
-    );
+      patch.dateDebutStage !== undefined &&
+      patch.nom === undefined &&
+      patch.classeId === undefined &&
+      patch.professeurReferentId === undefined;
+
+    const onlyReferentChanged =
+      patch.professeurReferentId !== undefined &&
+      patch.nom === undefined &&
+      patch.classeId === undefined &&
+      patch.dateDebutStage === undefined;
+
+    let journalMsg = `Modification du groupe ${nextNom}.`;
+    if (onlyDateChanged) {
+      journalMsg = patch.dateDebutStage?.trim()
+        ? `Modification de la date de début de stage du groupe ${nextNom} (${clip(patch.dateDebutStage, 20)}).`
+        : `Réinitialisation de la date de début de stage du groupe ${nextNom} (héritage de la classe).`;
+    } else if (onlyReferentChanged) {
+      const nextRefId = clip(patch.professeurReferentId, 128);
+      const refUser = nextRefId ? this.lastState.utilisateurs.find((u) => u.id === nextRefId) : undefined;
+      journalMsg = nextRefId
+        ? `Modification du professeur référent du groupe ${nextNom} → ${refUser ? `${refUser.prenom} ${refUser.nom}` : nextRefId}${updatedElevesCount > 0 ? ` (appliqué à ${updatedElevesCount} élève(s))` : ''}.`
+        : `Réinitialisation du professeur référent du groupe ${nextNom} (héritage de la classe)${updatedElevesCount > 0 ? ` (appliqué à ${updatedElevesCount} élève(s))` : ''}.`;
+    }
+
+    await this.upsertJournalEntry(actorUserId, 'GESTION_CLASSE', journalMsg);
   }
 
   async deleteGroupe(groupeId: string, actorUserId: string): Promise<void> {
@@ -2028,6 +2150,11 @@ class FirestoreDataService {
           }
         }
 
+        const grpRefId = groupeIds
+          .map((gid) => currentGroupes.find((g) => g.id === gid)?.professeurReferentId?.trim())
+          .find(Boolean);
+        const hasInheritedRef = Boolean(grpRefId || classe.professeurReferentId?.trim());
+
         const newEleve: Eleve = {
           id: eleveId,
           utilisateurId: userId,
@@ -2038,7 +2165,7 @@ class FirestoreDataService {
           identifiantPronote: identifiantPronote || `PRN-${Math.floor(2100 + Math.random() * 7800)}`,
           dateNaissance: dateNaissance || '2009-01-01',
           projetProfessionnel: 'À définir avec le professeur référent',
-          professeurReferentId: defaultProf,
+          professeurReferentId: hasInheritedRef ? '' : defaultProf,
           statut: 'actif',
         };
         currentEleves.push(newEleve);
@@ -2300,6 +2427,8 @@ class FirestoreDataService {
         niveau: cls.niveau,
         anneeScolaire: clip(cls.anneeScolaire, 20),
         dateDebutStage: clip(cls.dateDebutStage, 20),
+        professeurReferentId:
+          cls.professeurReferentId !== undefined ? clip(cls.professeurReferentId, 128) : undefined,
       });
     }
 
@@ -2309,6 +2438,8 @@ class FirestoreDataService {
         nom: clip(grp.nom, 80),
         classeId: grp.classeId,
         dateDebutStage: grp.dateDebutStage !== undefined ? clip(grp.dateDebutStage, 20) : undefined,
+        professeurReferentId:
+          grp.professeurReferentId !== undefined ? clip(grp.professeurReferentId, 128) : undefined,
       });
     }
 

@@ -94,7 +94,7 @@ export const DocumentsScreen: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#17365D]">
+          <h1 className="text-2xl font-bold text-[#192F59]">
             {isStaff ? 'Validation et suivi des documents' : 'Mes documents de recherche de stage'}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -106,7 +106,7 @@ export const DocumentsScreen: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('ressources')}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E4473] whitespace-nowrap shrink-0 w-full sm:w-auto"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] whitespace-nowrap shrink-0 w-full sm:w-auto"
         >
           <FileText className="h-4 w-4" aria-hidden="true" />
           <span>Modèles de CV et lettres</span>
@@ -156,7 +156,7 @@ export const DocumentsScreen: React.FC = () => {
                       Document validé par votre professeur
                     </p>
                   ) : (
-                    <label className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E75B6] px-4 py-2 text-xs font-medium text-white hover:bg-[#25548C] cursor-pointer">
+                    <label className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-4 py-2 text-xs font-medium text-white hover:bg-[#1F723E] cursor-pointer">
                       <FileUp className="h-4 w-4" aria-hidden="true" />
                       <span>{doc && doc.version > 0 ? 'Déposer nouvelle version' : 'Déposer mon fichier'}</span>
                       <input
@@ -298,7 +298,7 @@ export const DocumentsScreen: React.FC = () => {
                               setReviewDocId(doc.id);
                               setReviewComment(doc.commentaire || '');
                             }}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#17365D] px-3 py-2 text-xs font-medium text-white"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#192F59] px-3 py-2 text-xs font-medium text-white"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             <span>Évaluer</span>
@@ -337,7 +337,7 @@ export const DocumentsScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => el && navigate('fiche_eleve', el.id)}
-                            className="hover:text-[#2E75B6] hover:underline text-left"
+                            className="hover:text-[#27874B] hover:underline text-left"
                           >
                             {u?.nom} {u?.prenom}
                           </button>
@@ -381,7 +381,7 @@ export const DocumentsScreen: React.FC = () => {
                                   setReviewDocId(doc.id);
                                   setReviewComment(doc.commentaire || '');
                                 }}
-                                className="inline-flex items-center gap-1 rounded bg-[#F0F6FC] px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-[#17365D] hover:text-white"
+                                className="inline-flex items-center gap-1 rounded bg-[#EEF3FA] px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-[#192F59] hover:text-white"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
                                 <span>Évaluer</span>
@@ -402,7 +402,7 @@ export const DocumentsScreen: React.FC = () => {
       {reviewDocId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl">
-            <h2 className="text-lg font-semibold text-[#17365D]">Validation du document</h2>
+            <h2 className="text-lg font-semibold text-[#192F59]">Validation du document</h2>
             <p className="mt-1 text-xs text-slate-600">
               Ajoutez un commentaire pédagogique (obligatoire en cas de renvoi à corriger).
             </p>

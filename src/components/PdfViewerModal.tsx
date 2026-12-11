@@ -184,7 +184,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5 border-b border-slate-200 bg-white shrink-0">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#2E75B6]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#27874B]">
               <span>{fiche.badge}</span>
               {numPages > 0 && (
                 <>
@@ -195,7 +195,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 </>
               )}
             </div>
-            <h2 className="text-sm sm:text-base font-semibold text-[#17365D] truncate">
+            <h2 className="text-sm sm:text-base font-semibold text-[#192F59] truncate">
               {fiche.titre}
             </h2>
           </div>
@@ -231,7 +231,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
               type="button"
               onClick={() => onDownload(fiche)}
               disabled={downloading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2E75B6] px-3 py-2 text-xs font-medium text-white hover:bg-[#25548C] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#27874B] px-3 py-2 text-xs font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
               <span>{downloading ? 'Téléchargement…' : 'Télécharger'}</span>
@@ -252,7 +252,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         <div className="relative flex-1 overflow-y-auto bg-slate-100 p-3 sm:p-6">
           {loading && (
             <div className="flex flex-col items-center justify-center py-12 text-slate-600 gap-2">
-              <Loader2 className="h-6 w-6 animate-spin text-[#2E75B6]" />
+              <Loader2 className="h-6 w-6 animate-spin text-[#27874B]" />
               <span className="text-xs font-medium">Chargement du document PDF…</span>
             </div>
           )}
@@ -264,7 +264,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 type="button"
                 onClick={() => onDownload(fiche)}
                 disabled={downloading}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2E75B6] px-4 py-2 text-xs font-medium text-white hover:bg-[#25548C]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#27874B] px-4 py-2 text-xs font-medium text-white hover:bg-[#1F723E]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Télécharger le PDF</span>

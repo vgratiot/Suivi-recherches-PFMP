@@ -162,7 +162,7 @@ export const ImportPronoteScreen: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#17365D]">Import CSV Pronote</h1>
+          <h1 className="text-2xl font-bold text-[#192F59]">Import CSV Pronote</h1>
           <p className="mt-1 text-sm text-slate-600">
             Importez les classes, groupes et élèves (séparateur point-virgule, encodage UTF-8) sans écraser les documents existants.
           </p>
@@ -170,7 +170,7 @@ export const ImportPronoteScreen: React.FC = () => {
         <button
           type="button"
           onClick={handleDownloadSample}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E75B6] px-4 py-2 text-sm font-medium text-white hover:bg-[#25548C] whitespace-nowrap shrink-0 w-full sm:w-auto"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-4 py-2 text-sm font-medium text-white hover:bg-[#1F723E] whitespace-nowrap shrink-0 w-full sm:w-auto"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           <span>Télécharger le CSV exemple</span>
@@ -179,8 +179,8 @@ export const ImportPronoteScreen: React.FC = () => {
 
       {/* Zone de dépôt */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-        <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-5 sm:p-8 text-center hover:border-[#2E75B6] hover:bg-[#F0F6FC]/40 cursor-pointer transition-colors">
-          <FolderUp className="h-8 w-8 text-[#17365D] mb-2" aria-hidden="true" />
+        <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-5 sm:p-8 text-center hover:border-[#27874B] hover:bg-[#EEF3FA]/40 cursor-pointer transition-colors">
+          <FolderUp className="h-8 w-8 text-[#192F59] mb-2" aria-hidden="true" />
           <p className="text-sm font-semibold text-slate-900">
             {fileName ? `Fichier chargé : ${fileName}` : 'Sélectionner un fichier CSV exporté depuis Pronote'}
           </p>
@@ -284,7 +284,7 @@ export const ImportPronoteScreen: React.FC = () => {
               type="button"
               disabled={importing}
               onClick={handleExecuteImport}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1E4473] w-full sm:w-auto disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#162A50] w-full sm:w-auto disabled:opacity-50"
             >
               <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
               <span>

@@ -24,7 +24,7 @@ import {
   getFeuTricoloreEleve,
 } from '../utils/helpers';
 
-const PIE_COLORS = ['#17365D', '#2E75B6', '#0284C7', '#6366F1', '#0D9488', '#D97706', '#16A34A'];
+const PIE_COLORS = ['#192F59', '#3DB166', '#3495FB', '#1C4C72', '#50BD77', '#D97706', '#27874B'];
 
 export const StatistiquesScreen: React.FC = () => {
   const {
@@ -157,7 +157,7 @@ export const StatistiquesScreen: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#17365D]">Statistiques de suivi</h1>
+          <h1 className="text-2xl font-bold text-[#192F59]">Statistiques de suivi</h1>
           <p className="mt-1 text-sm text-slate-600">
             Indicateurs par classe, répartition des candidatures et avancement des documents.
           </p>
@@ -168,13 +168,13 @@ export const StatistiquesScreen: React.FC = () => {
             onClick={handleExportCSV}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap flex-1 sm:flex-none"
           >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+            <FileSpreadsheet className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
             <span>Export CSV</span>
           </button>
           <button
             type="button"
             onClick={handleExportPDF}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E4473] whitespace-nowrap flex-1 sm:flex-none"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] whitespace-nowrap flex-1 sm:flex-none"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>Exporter le bilan PDF</span>
@@ -186,7 +186,7 @@ export const StatistiquesScreen: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-xs font-medium text-slate-500">Taux global de stage confirmé</p>
-          <p className="mt-2 text-2xl font-bold text-[#17365D] tabular-nums">
+          <p className="mt-2 text-2xl font-bold text-[#192F59] tabular-nums">
             {summary.taux}%{' '}
             <span className="text-sm font-normal text-slate-500">
               ({summary.confirmes}/{summary.totalEleves})
@@ -282,9 +282,9 @@ export const StatistiquesScreen: React.FC = () => {
               <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={36} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
-              <Bar dataKey="CV" fill="#17365D" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Lettre" fill="#2E75B6" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Réponse" fill="#0D9488" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="CV" fill="#192F59" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="Lettre" fill="#3DB166" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="Réponse" fill="#3495FB" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -5,19 +5,21 @@
   --font-display: "Plus Jakarta Sans", "Public Sans", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-navy-900: #17365D;
-  --color-navy-800: #1E4473;
-  --color-navy-700: #25548C;
-  --color-azure-600: #2E75B6;
-  --color-azure-500: #3B86CC;
-  --color-azure-50: #F0F6FC;
+  --color-navy-900: #192F59;
+  --color-navy-800: #162A50;
+  --color-navy-700: #1C4C72;
+  --color-navy-50: #EEF3FA;
+  --color-brand-green: #3DB166;
+  --color-brand-green-dark: #27874B;
+  --color-brand-green-hover: #1F723E;
+  --color-brand-green-50: #EDF8F1;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: #F5F6F8;
+    color: #161616;
   }
 
   h1, h2, h3, .font-display {

@@ -8,6 +8,7 @@ import {
   Clock,
   FileWarning,
   Save,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -19,7 +20,9 @@ import {
   daysUntilDate,
   daysUntilStage,
   formatDateFR,
+  formatReferentLabel,
   getEffectiveStageDateInfo,
+  getEligibleReferents,
   getFeuTricoloreEleve,
   isDemandeEnRetard10Jours,
   isEleveStageProche21Jours,
@@ -44,6 +47,15 @@ export const TableauDeBordScreen: React.FC = () => {
   const [editingClasseDateId, setEditingClasseDateId] = useState<string | null>(null);
   const [editingClasseDateVal, setEditingClasseDateVal] = useState('');
   const [savingDate, setSavingDate] = useState(false);
+
+  const [editingClasseRefId, setEditingClasseRefId] = useState<string | null>(null);
+  const [editingClasseRefVal, setEditingClasseRefVal] = useState('');
+  const [applyClasseRefToEleves, setApplyClasseRefToEleves] = useState(true);
+
+  const [editingGroupeRefId, setEditingGroupeRefId] = useState<string | null>(null);
+  const [editingGroupeRefVal, setEditingGroupeRefVal] = useState('');
+  const [applyGroupeRefToEleves, setApplyGroupeRefToEleves] = useState(true);
+  const [savingRef, setSavingRef] = useState(false);
 
   const activeEleves = useMemo(
     () => accessibleEleves.filter((e) => e.statut === 'actif'),
@@ -99,6 +111,10 @@ export const TableauDeBordScreen: React.FC = () => {
   }, [activeEleves, accessibleDemandes, accessibleDocuments, accessibleClasses, state.groupes]);
 
   const canEditClassDate = Boolean(currentUser && currentUser.role !== 'eleve');
+  const eligibleReferents = useMemo(
+    () => getEligibleReferents(state.utilisateurs),
+    [state.utilisateurs]
+  );
 
   const handleSaveClassDate = async (classeId: string) => {
     if (!currentUser) return;
@@ -115,12 +131,64 @@ export const TableauDeBordScreen: React.FC = () => {
     }
   };
 
+  const handleSaveClassReferent = async (classeId: string, nextRefId: string, applyToEleves: boolean) => {
+    if (!currentUser) return;
+    setSavingRef(true);
+    try {
+      await dataService.updateClasse(
+        classeId,
+        { professeurReferentId: nextRefId, applyToEleves },
+        currentUser.id
+      );
+      await refreshState();
+      setEditingClasseRefId(null);
+      notify(
+        nextRefId
+          ? applyToEleves
+            ? 'Professeur référent de la classe et de ses élèves mis à jour.'
+            : 'Professeur référent de la classe mis à jour.'
+          : 'Professeur référent de la classe retiré.',
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Modification impossible.', 'error');
+    } finally {
+      setSavingRef(false);
+    }
+  };
+
+  const handleSaveGroupReferent = async (groupeId: string, nextRefId: string, applyToEleves: boolean) => {
+    if (!currentUser) return;
+    setSavingRef(true);
+    try {
+      await dataService.updateGroupe(
+        groupeId,
+        { professeurReferentId: nextRefId, applyToEleves },
+        currentUser.id
+      );
+      await refreshState();
+      setEditingGroupeRefId(null);
+      notify(
+        nextRefId
+          ? applyToEleves
+            ? 'Professeur référent du groupe et de ses élèves mis à jour.'
+            : 'Professeur référent du groupe mis à jour.'
+          : 'Le groupe hérite désormais du professeur référent de sa classe.',
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Modification impossible.', 'error');
+    } finally {
+      setSavingRef(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* En-tête écran */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#17365D] text-balance">
+          <h1 className="text-2xl font-bold text-[#192F59] text-balance">
             Tableau de bord de suivi des stages
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -131,7 +199,7 @@ export const TableauDeBordScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('eleves')}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#17365D] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4473] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#192F59] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#162A50] transition-colors whitespace-nowrap"
           >
             <Users className="h-4 w-4" aria-hidden="true" />
             <span>Consulter la liste des élèves</span>
@@ -172,7 +240,7 @@ export const TableauDeBordScreen: React.FC = () => {
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-xs font-medium text-slate-500">Documents à vérifier</p>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#17365D] tabular-nums">
+            <span className="text-2xl font-bold text-[#192F59] tabular-nums">
               {metrics.docsAValider}
             </span>
             <span className="text-xs text-slate-500">déposé(s)</span>
@@ -193,7 +261,7 @@ export const TableauDeBordScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('demandes')}
-            className="mt-2 text-xs font-medium text-[#2E75B6] hover:underline"
+            className="mt-2 text-xs font-medium text-[#27874B] hover:underline"
           >
             Voir les relances à faire
           </button>
@@ -239,6 +307,11 @@ export const TableauDeBordScreen: React.FC = () => {
               const joursRestants = daysUntilStage(cls);
               const isExpanded = expandedClassId === cls.id;
               const isEditingThisClassDate = editingClasseDateId === cls.id;
+              const isEditingThisClassRef = editingClasseRefId === cls.id;
+              const clsRefUser = cls.professeurReferentId
+                ? state.utilisateurs.find((u) => u.id === cls.professeurReferentId)
+                : undefined;
+              const groupesClasse = state.groupes.filter((g) => g.classeId === cls.id);
 
               return (
                 <div key={cls.id} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -249,13 +322,19 @@ export const TableauDeBordScreen: React.FC = () => {
                       className="flex-1 text-left"
                     >
                       <div className="flex items-center gap-3 flex-wrap">
-                        <h3 className="text-base font-semibold text-[#17365D]">{cls.nom}</h3>
+                        <h3 className="text-base font-semibold text-[#192F59]">{cls.nom}</h3>
                         <span className="text-xs text-slate-500">
                           {cls.niveau} · {cls.anneeScolaire} · Début de stage le {formatDateFR(cls.dateDebutStage)}
                           {joursRestants !== null && (
                             <span className={joursRestants <= 21 ? ' text-red-700 font-semibold' : ''}>
                               {' '}
                               (J{joursRestants >= 0 ? `-${joursRestants}` : `+${Math.abs(joursRestants)}`})
+                            </span>
+                          )}
+                          {clsRefUser && (
+                            <span>
+                              {' '}
+                              · Référent : {clsRefUser.prenom} {clsRefUser.nom}
                             </span>
                           )}
                         </span>
@@ -289,18 +368,35 @@ export const TableauDeBordScreen: React.FC = () => {
                         <span className="font-semibold text-red-700">{stats.rouge} sans piste</span>
                       </div>
                       {canEditClassDate && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingClasseDateId(isEditingThisClassDate ? null : cls.id);
-                            setEditingClasseDateVal(cls.dateDebutStage ?? '');
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap"
-                          title="Modifier la date de début de stage de la classe"
-                        >
-                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Date stage</span>
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingClasseRefId(isEditingThisClassRef ? null : cls.id);
+                              setEditingClasseRefVal(cls.professeurReferentId ?? '');
+                              setApplyClasseRefToEleves(true);
+                              setEditingClasseDateId(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap"
+                            title="Modifier le professeur référent de la classe"
+                          >
+                            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Référent</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingClasseDateId(isEditingThisClassDate ? null : cls.id);
+                              setEditingClasseDateVal(cls.dateDebutStage ?? '');
+                              setEditingClasseRefId(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap"
+                            title="Modifier la date de début de stage de la classe"
+                          >
+                            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Date stage</span>
+                          </button>
+                        </div>
                       )}
                       <button
                         type="button"
@@ -316,6 +412,58 @@ export const TableauDeBordScreen: React.FC = () => {
                       </button>
                     </div>
                   </div>
+                  {isEditingThisClassRef && (
+                    <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="text-xs font-medium text-slate-700" htmlFor={`dash-cls-ref-${cls.id}`}>
+                          Professeur référent ({cls.nom}) :
+                        </label>
+                        <select
+                          id={`dash-cls-ref-${cls.id}`}
+                          value={editingClasseRefVal}
+                          onChange={(e) => setEditingClasseRefVal(e.target.value)}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                        >
+                          <option value="">Aucun référent par défaut</option>
+                          {eligibleReferents.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {formatReferentLabel(p)}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={savingRef}
+                          onClick={() =>
+                            handleSaveClassReferent(cls.id, editingClasseRefVal, applyClasseRefToEleves)
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#192F59] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Enregistrer</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingRef}
+                          onClick={() => setEditingClasseRefId(null)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Annuler</span>
+                        </button>
+                      </div>
+                      {elevesClasse.length > 0 && (
+                        <label className="flex items-center gap-2 text-xs text-slate-600">
+                          <input
+                            type="checkbox"
+                            checked={applyClasseRefToEleves}
+                            onChange={(e) => setApplyClasseRefToEleves(e.target.checked)}
+                          />
+                          <span>Appliquer aussi ce référent aux {elevesClasse.length} élève(s) de la classe</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
                   {isEditingThisClassDate && (
                     <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2">
                       <label className="text-xs font-medium text-slate-700" htmlFor={`dash-cls-date-${cls.id}`}>
@@ -332,7 +480,7 @@ export const TableauDeBordScreen: React.FC = () => {
                         type="button"
                         disabled={savingDate}
                         onClick={() => handleSaveClassDate(cls.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#17365D] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#192F59] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Enregistrer</span>
@@ -351,6 +499,107 @@ export const TableauDeBordScreen: React.FC = () => {
 
                   {isExpanded && (
                     <div className="border-t border-slate-200">
+                      {groupesClasse.length > 0 && (
+                        <div className="bg-slate-50/70 border-b border-slate-200 px-5 py-3 space-y-2">
+                          <p className="text-xs font-semibold text-slate-700">
+                            Groupes pédagogiques ({groupesClasse.length})
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {groupesClasse.map((grp) => {
+                              const grpRefUser = grp.professeurReferentId
+                                ? state.utilisateurs.find((u) => u.id === grp.professeurReferentId)
+                                : undefined;
+                              const isEditingThisGrpRef = editingGroupeRefId === grp.id;
+                              const grpElevesCount = elevesClasse.filter((e) => e.groupeIds.includes(grp.id)).length;
+                              return (
+                                <div
+                                  key={grp.id}
+                                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs flex flex-wrap items-center gap-2"
+                                >
+                                  <span className="font-semibold text-[#192F59]">{grp.nom}</span>
+                                  <span className="text-slate-500">
+                                    Référent :{' '}
+                                    {grpRefUser ? (
+                                      <span className="font-medium text-slate-800">
+                                        {grpRefUser.prenom} {grpRefUser.nom}
+                                      </span>
+                                    ) : clsRefUser ? (
+                                      <span>{clsRefUser.prenom} {clsRefUser.nom} (classe)</span>
+                                    ) : (
+                                      <span>Non défini</span>
+                                    )}
+                                  </span>
+                                  {canEditClassDate && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingGroupeRefId(isEditingThisGrpRef ? null : grp.id);
+                                        setEditingGroupeRefVal(grp.professeurReferentId ?? '');
+                                        setApplyGroupeRefToEleves(true);
+                                      }}
+                                      className="text-[#27874B] font-medium hover:underline"
+                                    >
+                                      {isEditingThisGrpRef ? 'Fermer' : 'Modifier référent'}
+                                    </button>
+                                  )}
+                                  {isEditingThisGrpRef && (
+                                    <div className="w-full pt-2 mt-1 border-t border-slate-100 space-y-1.5">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <select
+                                          value={editingGroupeRefVal}
+                                          onChange={(e) => setEditingGroupeRefVal(e.target.value)}
+                                          aria-label={`Professeur référent pour ${grp.nom}`}
+                                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                                        >
+                                          <option value="">Hériter de la classe</option>
+                                          {eligibleReferents.map((p) => (
+                                            <option key={p.id} value={p.id}>
+                                              {formatReferentLabel(p)}
+                                            </option>
+                                          ))}
+                                        </select>
+                                        <button
+                                          type="button"
+                                          disabled={savingRef}
+                                          onClick={() =>
+                                            handleSaveGroupReferent(
+                                              grp.id,
+                                              editingGroupeRefVal,
+                                              applyGroupeRefToEleves
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-md bg-[#192F59] px-2 py-1 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
+                                        >
+                                          <Save className="h-3 w-3" aria-hidden="true" />
+                                          <span>OK</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={savingRef}
+                                          onClick={() => setEditingGroupeRefId(null)}
+                                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                                        >
+                                          Annuler
+                                        </button>
+                                      </div>
+                                      {grpElevesCount > 0 && (
+                                        <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                                          <input
+                                            type="checkbox"
+                                            checked={applyGroupeRefToEleves}
+                                            onChange={(e) => setApplyGroupeRefToEleves(e.target.checked)}
+                                          />
+                                          <span>Appliquer aux {grpElevesCount} élève(s) du groupe</span>
+                                        </label>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                       {/* Cartes mobiles */}
                       <div className="md:hidden divide-y divide-slate-100">
                         {elevesClasse.map((el) => {
@@ -378,7 +627,7 @@ export const TableauDeBordScreen: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => navigate('fiche_eleve', el.id)}
-                                className="rounded-md bg-[#F0F6FC] px-3 py-2 text-xs font-medium text-[#17365D] shrink-0 whitespace-nowrap"
+                                className="rounded-md bg-[#EEF3FA] px-3 py-2 text-xs font-medium text-[#192F59] shrink-0 whitespace-nowrap"
                               >
                                 Fiche
                               </button>
@@ -430,7 +679,7 @@ export const TableauDeBordScreen: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => navigate('fiche_eleve', el.id)}
-                                      className="text-xs font-medium text-[#2E75B6] hover:underline whitespace-nowrap"
+                                      className="text-xs font-medium text-[#27874B] hover:underline whitespace-nowrap"
                                     >
                                       Ouvrir la fiche
                                     </button>
@@ -499,7 +748,7 @@ export const TableauDeBordScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate('fiche_eleve', el.id)}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap shrink-0"
                     >
                       <span>Accompagner</span>
                       <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -548,7 +797,7 @@ export const TableauDeBordScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => el && navigate('fiche_eleve', el.id)}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-slate-50 whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-slate-50 whitespace-nowrap shrink-0"
                     >
                       <span>Relancer</span>
                       <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -565,7 +814,7 @@ export const TableauDeBordScreen: React.FC = () => {
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
-            <FileWarning className="h-4 w-4 text-[#2E75B6]" aria-hidden="true" />
+            <FileWarning className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
             <h2 className="text-base font-semibold text-slate-900">
               Documents déposés en attente de validation
             </h2>
@@ -573,7 +822,7 @@ export const TableauDeBordScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('documents')}
-            className="text-xs font-medium text-[#2E75B6] hover:underline text-left"
+            className="text-xs font-medium text-[#27874B] hover:underline text-left"
           >
             Ouvrir le module Documents
           </button>
@@ -610,7 +859,7 @@ export const TableauDeBordScreen: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => el && navigate('fiche_eleve', el.id)}
-                          className="rounded-md bg-[#F0F6FC] px-3 py-1.5 text-xs font-medium text-[#17365D] shrink-0"
+                          className="rounded-md bg-[#EEF3FA] px-3 py-1.5 text-xs font-medium text-[#192F59] shrink-0"
                         >
                           Examiner
                         </button>
@@ -652,7 +901,7 @@ export const TableauDeBordScreen: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => el && navigate('fiche_eleve', el.id)}
-                                className="text-xs font-medium text-[#2E75B6] hover:underline"
+                                className="text-xs font-medium text-[#27874B] hover:underline"
                               >
                                 Examiner
                               </button>

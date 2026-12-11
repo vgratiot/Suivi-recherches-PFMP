@@ -144,36 +144,37 @@ export const ConnexionScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center px-4 py-8 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#F5F6F8] flex flex-col justify-center px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-3xl space-y-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
           {/* En-tête LPO Jules Verne */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-6 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 px-6 py-5 sm:px-8 sm:py-6 bg-[#192F59] text-white border-b-2 border-[#3DB166]">
             <img
               src="/assets/aistudio/images_9499f161.jpeg"
               alt="Logo LPO Jules Verne"
-              className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl object-contain bg-white border border-slate-200 p-1.5 shrink-0"
+              className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl object-contain bg-white p-1.5 shrink-0"
             />
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#2E75B6]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#50BD77]">
                 Lycée Polyvalent Jules Verne · CAP &amp; Bac Pro
               </p>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-[#17365D] text-balance">
+              <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-white text-balance">
                 Suivi des recherches de stage
               </h1>
-              <p className="mt-1.5 text-sm text-slate-600">
+              <p className="mt-1.5 text-sm text-[#D4E1FA]">
                 Plateforme centralisée de dépôt de documents et de suivi des candidatures en entreprise.
               </p>
             </div>
           </div>
 
+          <div className="p-6 sm:p-8 space-y-6">
           {/* Cas spécial : finalisation d'un lien email Firebase ouvert sur un autre navigateur */}
           {pendingEmailLinkHref && (
             <form
               onSubmit={handleCompleteEmailLink}
-              className="rounded-xl border border-[#2E75B6]/30 bg-[#F0F6FC] p-4 space-y-3"
+              className="rounded-xl border border-[#192F59]/20 bg-[#EEF3FA] p-4 space-y-3"
             >
-              <p className="text-sm font-semibold text-[#17365D]">
+              <p className="text-sm font-semibold text-[#192F59]">
                 Finaliser votre connexion par lien email
               </p>
               <p className="text-xs text-slate-700">
@@ -191,7 +192,7 @@ export const ConnexionScreen: React.FC = () => {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                  className="rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                 >
                   Valider la connexion
                 </button>
@@ -201,9 +202,9 @@ export const ConnexionScreen: React.FC = () => {
 
           {/* Bannière si arrivé via un lien d'invitation administrateur */}
           {pendingInvite && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs sm:text-sm text-emerald-900">
+            <div className="rounded-xl border border-[#3DB166]/40 bg-[#EDF8F1] p-4 text-xs sm:text-sm text-[#163822]">
               <p className="font-semibold">Invitation de création de compte détectée</p>
-              <p className="mt-0.5 text-emerald-800">
+              <p className="mt-0.5 text-[#1F5332]">
                 Votre accès est pré-configuré pour <span className="font-mono font-semibold">{pendingInvite.email}</span>. Choisissez votre mot de passe ci-dessous pour activer immédiatement votre espace.
               </p>
             </div>
@@ -215,7 +216,7 @@ export const ConnexionScreen: React.FC = () => {
               type="button"
               onClick={() => setTab('login')}
               className={`flex-1 sm:flex-none px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                tab === 'login' ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                tab === 'login' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Connexion (login / mot de passe)
@@ -224,7 +225,7 @@ export const ConnexionScreen: React.FC = () => {
               type="button"
               onClick={() => setTab('register')}
               className={`flex-1 sm:flex-none px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                tab === 'register' ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                tab === 'register' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Créer un compte
@@ -233,7 +234,7 @@ export const ConnexionScreen: React.FC = () => {
               type="button"
               onClick={() => setTab('reset')}
               className={`flex-1 sm:flex-none px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                tab === 'reset' ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                tab === 'reset' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Mot de passe oublié
@@ -258,7 +259,7 @@ export const ConnexionScreen: React.FC = () => {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="prenom.nom@exemple.fr"
-                        className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-[#2E75B6] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-[#3DB166] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -269,7 +270,7 @@ export const ConnexionScreen: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setTab('reset')}
-                        className="text-xs font-medium text-[#2E75B6] hover:underline"
+                        className="text-xs font-medium text-[#27874B] hover:underline"
                       >
                         Mot de passe oublié ?
                       </button>
@@ -283,7 +284,7 @@ export const ConnexionScreen: React.FC = () => {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full rounded-lg border border-slate-300 pl-9 pr-10 py-2.5 text-sm focus:border-[#2E75B6] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 pl-9 pr-10 py-2.5 text-sm focus:border-[#3DB166] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -299,7 +300,7 @@ export const ConnexionScreen: React.FC = () => {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#17365D] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1E4473] disabled:opacity-60 transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#192F59] px-5 py-3 text-sm font-semibold text-white hover:bg-[#162A50] disabled:opacity-60 transition-colors"
                   >
                     <Lock className="h-4 w-4" aria-hidden="true" />
                     <span>{busy ? 'Connexion en cours…' : 'Se connecter'}</span>
@@ -318,7 +319,7 @@ export const ConnexionScreen: React.FC = () => {
                         value={prenom}
                         onChange={(e) => setPrenom(e.target.value)}
                         placeholder="Ex. Lucas"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3DB166] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -329,7 +330,7 @@ export const ConnexionScreen: React.FC = () => {
                         value={nom}
                         onChange={(e) => setNom(e.target.value)}
                         placeholder="Ex. Martin"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3DB166] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -346,7 +347,7 @@ export const ConnexionScreen: React.FC = () => {
                       value={pendingInvite ? pendingInvite.email : email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="prenom.nom@exemple.fr"
-                      className={`w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none ${
+                      className={`w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3DB166] focus:outline-none ${
                         pendingInvite ? 'bg-slate-100 text-slate-600' : ''
                       }`}
                     />
@@ -365,7 +366,7 @@ export const ConnexionScreen: React.FC = () => {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3DB166] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -380,7 +381,7 @@ export const ConnexionScreen: React.FC = () => {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2E75B6] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3DB166] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -388,7 +389,7 @@ export const ConnexionScreen: React.FC = () => {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2E75B6] px-5 py-3 text-sm font-semibold text-white hover:bg-[#25548C] disabled:opacity-60 transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#27874B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1F723E] disabled:opacity-60 transition-colors"
                   >
                     <UserPlus className="h-4 w-4" aria-hidden="true" />
                     <span>
@@ -417,13 +418,13 @@ export const ConnexionScreen: React.FC = () => {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="prenom.nom@exemple.fr"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#2E75B6] focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#3DB166] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#17365D] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1E4473] disabled:opacity-60 transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#192F59] px-5 py-3 text-sm font-semibold text-white hover:bg-[#162A50] disabled:opacity-60 transition-colors"
                   >
                     <Mail className="h-4 w-4" aria-hidden="true" />
                     <span>{busy ? 'Envoi en cours…' : 'Envoyer le lien de réinitialisation'}</span>
@@ -434,7 +435,7 @@ export const ConnexionScreen: React.FC = () => {
 
             {/* Connexion Google en alternative */}
             <div className="md:col-span-2 md:border-l md:border-slate-100 md:pl-6 flex flex-col justify-between space-y-4">
-              <div className="rounded-xl bg-[#F0F6FC] border border-[#2E75B6]/20 p-4 text-xs text-slate-700 leading-relaxed">
+              <div className="rounded-xl bg-[#EEF3FA] border border-[#192F59]/15 p-4 text-xs text-slate-700 leading-relaxed">
                 Vous pouvez également vous connecter en un clic avec votre compte Google (recommandé pour les utilisateurs déjà pré-inscrits avec une adresse Gmail/Google).
               </div>
 
@@ -454,11 +455,12 @@ export const ConnexionScreen: React.FC = () => {
               </button>
             </div>
           </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="h-9 w-9 rounded-lg bg-[#F0F6FC] text-[#17365D] flex items-center justify-center mb-2.5">
+            <div className="h-9 w-9 rounded-lg bg-[#EEF3FA] text-[#192F59] flex items-center justify-center mb-2.5">
               <UserCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <h2 className="text-sm font-semibold text-slate-900">Espace Élève</h2>
@@ -468,7 +470,7 @@ export const ConnexionScreen: React.FC = () => {
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="h-9 w-9 rounded-lg bg-[#F0F6FC] text-[#17365D] flex items-center justify-center mb-2.5">
+            <div className="h-9 w-9 rounded-lg bg-[#EDF8F1] text-[#27874B] flex items-center justify-center mb-2.5">
               <Users className="h-4 w-4" aria-hidden="true" />
             </div>
             <h2 className="text-sm font-semibold text-slate-900">Équipe pédagogique</h2>
@@ -478,7 +480,7 @@ export const ConnexionScreen: React.FC = () => {
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="h-9 w-9 rounded-lg bg-[#F0F6FC] text-[#17365D] flex items-center justify-center mb-2.5">
+            <div className="h-9 w-9 rounded-lg bg-[#EEF3FA] text-[#192F59] flex items-center justify-center mb-2.5">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <h2 className="text-sm font-semibold text-slate-900">Accès sécurisé &amp; RGPD</h2>

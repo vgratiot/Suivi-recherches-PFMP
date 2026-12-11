@@ -35,7 +35,10 @@ import {
   daysUntilDate,
   formatBytes,
   formatDateFR,
+  formatReferentLabel,
+  getEffectiveReferentInfo,
   getEffectiveStageDateInfo,
+  getEligibleReferents,
   getFeuTricoloreEleve,
   isDemandeEnRetard10Jours,
 } from '../utils/helpers';
@@ -73,6 +76,8 @@ export const FicheEleveScreen: React.FC = () => {
   const [emailDraft, setEmailDraft] = useState('');
   const [editingStageDate, setEditingStageDate] = useState(false);
   const [stageDateDraft, setStageDateDraft] = useState('');
+  const [editingReferent, setEditingReferent] = useState(false);
+  const [referentDraft, setReferentDraft] = useState('');
   const [busyAction, setBusyAction] = useState(false);
   const [inviteTarget, setInviteTarget] = useState<InviteTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteConfig | null>(null);
@@ -103,8 +108,12 @@ export const FicheEleveScreen: React.FC = () => {
 
   const user = eleve ? state.utilisateurs.find((u) => u.id === eleve.utilisateurId) : undefined;
   const classe = eleve ? state.classes.find((c) => c.id === eleve.classeId) : undefined;
-  const referent = eleve ? state.utilisateurs.find((u) => u.id === eleve.professeurReferentId) : undefined;
-  const groupes = eleve ? state.groupes.filter((g) => eleve.groupeIds.includes(g.id)) : [];
+  const groupes = useMemo(
+    () => (eleve ? state.groupes.filter((g) => eleve.groupeIds.includes(g.id)) : []),
+    [eleve, state.groupes]
+  );
+  const referentInfo = getEffectiveReferentInfo(eleve, classe, state.groupes, state.utilisateurs);
+  const referent = referentInfo.user;
 
   const docsEleve = useMemo(
     () => (eleve ? state.documents.filter((d) => d.eleveId === eleve.id) : []),
@@ -121,7 +130,10 @@ export const FicheEleveScreen: React.FC = () => {
     [eleve, state.historiqueClasses]
   );
 
-  const professeurs = state.utilisateurs.filter((u) => u.role === 'professeur' && u.statut === 'actif');
+  const professeurs = useMemo(
+    () => getEligibleReferents(state.utilisateurs),
+    [state.utilisateurs]
+  );
 
   if (!currentUser) return null;
 
@@ -137,7 +149,7 @@ export const FicheEleveScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('eleves')}
-            className="mt-4 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white"
+            className="mt-4 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white"
           >
             Retour à la liste des élèves
           </button>
@@ -154,6 +166,29 @@ export const FicheEleveScreen: React.FC = () => {
   const displayedEmail = eleve.ownerEmail || user.email || '';
   const stageInfo = getEffectiveStageDateInfo(eleve, classe, state.groupes);
   const stageDaysLeft = daysUntilDate(stageInfo.date);
+
+  const hasInheritedReferent = Boolean(
+    groupes.some((g) => Boolean(g.professeurReferentId?.trim())) || classe?.professeurReferentId?.trim()
+  );
+
+  const handleSaveReferent = async (nextReferentId: string) => {
+    setBusyAction(true);
+    try {
+      await dataService.updateEleve(eleve.id, { professeurReferentId: nextReferentId }, currentUser.id);
+      await refreshState();
+      setEditingReferent(false);
+      notify(
+        nextReferentId
+          ? 'Professeur référent de l’élève mis à jour.'
+          : 'Référent personnalisé retiré : l’élève hérite désormais de son groupe/classe.',
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur lors de la mise à jour du référent.', 'error');
+    } finally {
+      setBusyAction(false);
+    }
+  };
 
   const handleSaveStageDate = async (nextDate: string) => {
     setBusyAction(true);
@@ -217,7 +252,7 @@ export const FicheEleveScreen: React.FC = () => {
     const defaultTarget = otherClasses[0]?.id ?? eleve.classeId;
     setNextClasseId(defaultTarget);
     setNextGroupeIds([]);
-    setNextReferentId(eleve.professeurReferentId);
+    setNextReferentId(eleve.professeurReferentId || '');
     setDateEffet(new Date().toISOString().slice(0, 10));
     setChangeComment('');
     setConfirmClassChange(false);
@@ -411,7 +446,7 @@ export const FicheEleveScreen: React.FC = () => {
           )}
           <div>
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-2xl font-bold text-[#17365D]">
+              <h1 className="text-2xl font-bold text-[#192F59]">
                 {user.prenom} {user.nom}
               </h1>
               <FeuTricoloreBadge feu={feu} />
@@ -503,7 +538,7 @@ export const FicheEleveScreen: React.FC = () => {
               setActiveTab('demandes');
               setShowNewDemande(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E4473] whitespace-nowrap"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] whitespace-nowrap"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Nouvelle demande</span>
@@ -533,7 +568,7 @@ export const FicheEleveScreen: React.FC = () => {
                     setStageDateDraft(eleve.dateDebutStage || stageInfo.date || '');
                     setEditingStageDate(true);
                   }}
-                  className="text-xs font-medium text-[#2E75B6] hover:underline"
+                  className="text-xs font-medium text-[#27874B] hover:underline"
                 >
                   Modifier
                 </button>
@@ -554,7 +589,7 @@ export const FicheEleveScreen: React.FC = () => {
                     type="button"
                     disabled={busyAction || !stageDateDraft}
                     onClick={() => handleSaveStageDate(stageDateDraft)}
-                    className="rounded-lg bg-[#17365D] p-1.5 text-white hover:bg-[#1E4473] disabled:opacity-50"
+                    className="rounded-lg bg-[#192F59] p-1.5 text-white hover:bg-[#162A50] disabled:opacity-50"
                     aria-label="Enregistrer la date de début de stage"
                   >
                     <Save className="h-3.5 w-3.5" />
@@ -608,11 +643,92 @@ export const FicheEleveScreen: React.FC = () => {
         </div>
 
         <div>
-          <p className="text-xs font-medium text-slate-500">Professeur référent &amp; Compte élève</p>
-          <p className="mt-1 text-base font-semibold text-slate-900">
-            {referent ? `${referent.prenom} ${referent.nom}` : 'Non assigné'}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">{referent?.email ?? ''}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-500">Professeur référent &amp; Compte élève</p>
+            {canManageClass && !editingReferent && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReferentDraft(eleve.professeurReferentId || '');
+                  setEditingReferent(true);
+                }}
+                className="text-xs font-medium text-[#27874B] hover:underline"
+              >
+                Modifier
+              </button>
+            )}
+          </div>
+
+          {editingReferent ? (
+            <div className="mt-1.5 space-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={referentDraft}
+                  onChange={(e) => setReferentDraft(e.target.value)}
+                  aria-label="Professeur référent de l'élève"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="">
+                    {hasInheritedReferent ? 'Hériter du groupe / de la classe' : 'Non assigné'}
+                  </option>
+                  {professeurs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {formatReferentLabel(p)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => handleSaveReferent(referentDraft)}
+                  className="rounded-lg bg-[#192F59] p-1.5 text-white hover:bg-[#162A50] disabled:opacity-50"
+                  aria-label="Enregistrer le professeur référent"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingReferent(false)}
+                  className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
+                  aria-label="Annuler"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {Boolean(eleve.professeurReferentId?.trim()) && hasInheritedReferent && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => handleSaveReferent('')}
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline disabled:opacity-50"
+                >
+                  Réinitialiser (hériter du groupe/classe)
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <p className="text-base font-semibold text-slate-900">
+                  {referent ? `${referent.prenom} ${referent.nom}` : 'Non assigné'}
+                </p>
+                {referent && referentInfo.source === 'eleve' && hasInheritedReferent && (
+                  <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 border border-amber-200">
+                    Spécifique élève
+                  </span>
+                )}
+                {referent && referentInfo.source === 'groupe' && (
+                  <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 border border-sky-200">
+                    Groupe : {referentInfo.groupeNom}
+                  </span>
+                )}
+                {referent && referentInfo.source === 'classe' && (
+                  <span className="text-[11px] text-slate-500">(classe)</span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">{referent?.email ?? ''}</p>
+            </>
+          )}
 
           <div className="mt-3 pt-2.5 border-t border-slate-100">
             <div className="flex items-center justify-between gap-2">
@@ -627,7 +743,7 @@ export const FicheEleveScreen: React.FC = () => {
                     setEmailDraft(displayedEmail);
                     setEditingEmail(true);
                   }}
-                  className="text-xs font-medium text-[#2E75B6] hover:underline"
+                  className="text-xs font-medium text-[#27874B] hover:underline"
                 >
                   {displayedEmail ? 'Modifier' : 'Associer'}
                 </button>
@@ -646,7 +762,7 @@ export const FicheEleveScreen: React.FC = () => {
                   type="button"
                   disabled={busyAction}
                   onClick={handleSaveEmail}
-                  className="rounded-lg bg-[#17365D] p-1.5 text-white hover:bg-[#1E4473] disabled:opacity-50"
+                  className="rounded-lg bg-[#192F59] p-1.5 text-white hover:bg-[#162A50] disabled:opacity-50"
                   aria-label="Enregistrer l'email de connexion"
                 >
                   <Save className="h-3.5 w-3.5" />
@@ -684,7 +800,7 @@ export const FicheEleveScreen: React.FC = () => {
                             eleveId: eleve.id,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#2E75B6]/40 bg-[#F0F6FC] px-2.5 py-1 text-xs font-medium text-[#17365D] hover:bg-[#2E75B6] hover:text-white transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#27874B]/40 bg-[#EEF3FA] px-2.5 py-1 text-xs font-medium text-[#192F59] hover:bg-[#27874B] hover:text-white transition-colors"
                       >
                         <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Envoyer un lien de création de compte</span>
@@ -707,7 +823,7 @@ export const FicheEleveScreen: React.FC = () => {
                   setProjetDraft(eleve.projetProfessionnel);
                   setEditingProjet(true);
                 }}
-                className="text-xs font-medium text-[#2E75B6] hover:underline"
+                className="text-xs font-medium text-[#27874B] hover:underline"
               >
                 Modifier
               </button>
@@ -725,7 +841,7 @@ export const FicheEleveScreen: React.FC = () => {
                 type="button"
                 disabled={busyAction}
                 onClick={handleSaveProjet}
-                className="rounded-lg bg-[#17365D] p-2 text-white hover:bg-[#1E4473] disabled:opacity-50"
+                className="rounded-lg bg-[#192F59] p-2 text-white hover:bg-[#162A50] disabled:opacity-50"
                 aria-label="Enregistrer le projet"
               >
                 <Save className="h-4 w-4" />
@@ -743,7 +859,7 @@ export const FicheEleveScreen: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('documents')}
           className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-            activeTab === 'documents' ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            activeTab === 'documents' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           Documents ({docsEleve.length})
@@ -752,7 +868,7 @@ export const FicheEleveScreen: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('demandes')}
           className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-            activeTab === 'demandes' ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            activeTab === 'demandes' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           Demandes de stage ({demandesEleve.length})
@@ -761,7 +877,7 @@ export const FicheEleveScreen: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('historique')}
           className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-            activeTab === 'historique' ? 'bg-white text-[#17365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            activeTab === 'historique' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           Historique des classes ({historiqueEleve.length})
@@ -822,7 +938,7 @@ export const FicheEleveScreen: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleDownloadDoc(v.fileKey, v.nomFichier)}
-                                className="text-[#2E75B6] hover:underline shrink-0"
+                                className="text-[#27874B] hover:underline shrink-0"
                               >
                                 Télécharger
                               </button>
@@ -841,7 +957,7 @@ export const FicheEleveScreen: React.FC = () => {
                       <span>Document validé (dépôt verrouillé)</span>
                     </div>
                   ) : (
-                    <label className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E75B6] px-3 py-2 text-xs font-medium text-white hover:bg-[#25548C] cursor-pointer transition-colors">
+                    <label className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-3 py-2 text-xs font-medium text-white hover:bg-[#1F723E] cursor-pointer transition-colors">
                       <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
                         {doc && doc.version > 0 ? 'Déposer une nouvelle version (max 700 Ko)' : 'Déposer un fichier (max 700 Ko)'}
@@ -878,7 +994,7 @@ export const FicheEleveScreen: React.FC = () => {
                         setReviewDocId(doc.id);
                         setReviewComment(doc.commentaire || '');
                       }}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#17365D]/30 bg-[#F0F6FC] px-3 py-2 text-xs font-medium text-[#17365D] hover:bg-[#17365D] hover:text-white transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#192F59]/30 bg-[#EEF3FA] px-3 py-2 text-xs font-medium text-[#192F59] hover:bg-[#192F59] hover:text-white transition-colors"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Valider ou renvoyer</span>
@@ -902,7 +1018,7 @@ export const FicheEleveScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowNewDemande(true)}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-sm font-medium text-white"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white"
               >
                 <Plus className="h-4 w-4" />
                 <span>Ajouter une première demande</span>
@@ -1117,7 +1233,7 @@ export const FicheEleveScreen: React.FC = () => {
       {activeTab === 'historique' && (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-center gap-2 mb-4">
-            <History className="h-4 w-4 text-[#17365D]" aria-hidden="true" />
+            <History className="h-4 w-4 text-[#192F59]" aria-hidden="true" />
             <h2 className="text-base font-semibold text-slate-900">
               Historique des affectations de classe
             </h2>
@@ -1158,7 +1274,7 @@ export const FicheEleveScreen: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-2 sm:p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
-              <h2 className="text-base sm:text-lg font-semibold text-[#17365D] truncate pr-2">
+              <h2 className="text-base sm:text-lg font-semibold text-[#192F59] truncate pr-2">
                 Changement de classe — {user.prenom} {user.nom}
               </h2>
               <button
@@ -1172,7 +1288,7 @@ export const FicheEleveScreen: React.FC = () => {
             </div>
 
             <form onSubmit={handleConfirmClassChange} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-              <p className="text-xs text-slate-600 rounded-lg bg-[#F0F6FC] p-3 border border-[#2E75B6]/20">
+              <p className="text-xs text-slate-600 rounded-lg bg-[#EEF3FA] p-3 border border-[#27874B]/20">
                 Les documents déposés, les demandes de stage et les commentaires existants seront intégralement conservés. L’ancienne affectation sera archivée dans l’historique.
               </p>
 
@@ -1244,9 +1360,10 @@ export const FicheEleveScreen: React.FC = () => {
                   onChange={(e) => setNextReferentId(e.target.value)}
                   className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
+                  <option value="">Hériter du groupe / de la classe cible</option>
                   {professeurs.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.prenom} {p.nom}
+                      {formatReferentLabel(p)}
                     </option>
                   ))}
                 </select>
@@ -1287,7 +1404,7 @@ export const FicheEleveScreen: React.FC = () => {
                 <button
                   type="submit"
                   disabled={busyAction}
-                  className="w-full sm:w-auto rounded-lg bg-[#17365D] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                  className="w-full sm:w-auto rounded-lg bg-[#192F59] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                 >
                   Confirmer le changement
                 </button>
@@ -1301,7 +1418,7 @@ export const FicheEleveScreen: React.FC = () => {
       {reviewDocId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-semibold text-[#17365D]">Évaluation du document</h2>
+            <h2 className="text-lg font-semibold text-[#192F59]">Évaluation du document</h2>
             <p className="mt-1 text-xs text-slate-600">
               Saisissez un commentaire pédagogique (obligatoire en cas de renvoi pour correction).
             </p>
@@ -1310,7 +1427,7 @@ export const FicheEleveScreen: React.FC = () => {
               value={reviewComment}
               onChange={(e) => setReviewComment(e.target.value)}
               placeholder="Ex. Préciser les logiciels maîtrisés (SolidWorks, AutoCAD) et relire l’orthographe."
-              className="mt-3 w-full rounded-lg border border-slate-300 p-3 text-sm focus:border-[#2E75B6] focus:outline-none"
+              className="mt-3 w-full rounded-lg border border-slate-300 p-3 text-sm focus:border-[#27874B] focus:outline-none"
             />
             <div className="mt-5 flex flex-wrap justify-end gap-2.5">
               <button
@@ -1346,7 +1463,7 @@ export const FicheEleveScreen: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-2 sm:p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
-              <h2 className="text-lg font-semibold text-[#17365D]">Nouvelle demande de stage</h2>
+              <h2 className="text-lg font-semibold text-[#192F59]">Nouvelle demande de stage</h2>
               <button
                 type="button"
                 onClick={() => setShowNewDemande(false)}
@@ -1467,7 +1584,7 @@ export const FicheEleveScreen: React.FC = () => {
                 <button
                   type="submit"
                   disabled={busyAction}
-                  className="w-full sm:w-auto rounded-lg bg-[#17365D] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#1E4473] disabled:opacity-50"
+                  className="w-full sm:w-auto rounded-lg bg-[#192F59] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                 >
                   Enregistrer
                 </button>

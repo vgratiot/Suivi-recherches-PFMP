@@ -113,8 +113,8 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
       <div className="w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Link2 className="h-5 w-5 text-[#17365D] shrink-0" aria-hidden="true" />
-            <h2 className="text-base sm:text-lg font-semibold text-[#17365D] truncate">
+            <Link2 className="h-5 w-5 text-[#192F59] shrink-0" aria-hidden="true" />
+            <h2 className="text-base sm:text-lg font-semibold text-[#192F59] truncate">
               Lien de création de compte
             </h2>
           </div>
@@ -161,7 +161,7 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#17365D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E4473] shrink-0"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#192F59] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#162A50] shrink-0"
                   >
                     {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     <span>{copied ? 'Copié' : 'Copier'}</span>
@@ -177,7 +177,7 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                   href={mailtoHref}
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  <Mail className="h-4 w-4 text-[#2E75B6]" aria-hidden="true" />
+                  <Mail className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
                   <span>Envoyer via ma messagerie</span>
                 </a>
 
@@ -185,7 +185,7 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                   type="button"
                   disabled={sendingEmailLink}
                   onClick={handleSendFirebaseEmailLink}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E75B6] px-3.5 py-2.5 text-xs font-medium text-white hover:bg-[#25548C] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-3.5 py-2.5 text-xs font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span>
@@ -202,7 +202,7 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                 <button
                   type="button"
                   onClick={() => generateLink(target)}
-                  className="inline-flex items-center gap-1 font-medium text-[#2E75B6] hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-[#27874B] hover:underline"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />
                   <span>Régénérer</span>

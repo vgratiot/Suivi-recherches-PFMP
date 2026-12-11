@@ -154,21 +154,23 @@ service cloud.firestore {
 
     function isValidClasse(data) {
       return data.keys().hasAll(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'professeurReferentId', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         isStr(data.nom, 1, 80) &&
         data.niveau in ['CAP', 'Bac Pro'] &&
         isStr(data.anneeScolaire, 4, 20) &&
-        isStr(data.dateDebutStage, 0, 20);
+        isStr(data.dateDebutStage, 0, 20) &&
+        isOptStr(data, 'professeurReferentId', 128);
     }
 
     function isValidGroupe(data) {
       return data.keys().hasAll(['id', 'nom', 'classeId', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'nom', 'classeId', 'dateDebutStage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nom', 'classeId', 'dateDebutStage', 'professeurReferentId', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         isStr(data.nom, 1, 80) &&
         isValidId(data.classeId) &&
-        isOptStr(data, 'dateDebutStage', 20);
+        isOptStr(data, 'dateDebutStage', 20) &&
+        isOptStr(data, 'professeurReferentId', 128);
     }
 
     function isValidEleve(data) {
@@ -387,8 +389,8 @@ service cloud.firestore {
 
       allow create: if isProfesseur() && isValidId(classeId) && isValidClasse(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == classeId;
       allow update: if isValidId(classeId) && isValidClasse(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
-        (isCoordinateur() && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'updatedAt'])) ||
-        (isProfesseur() && incoming().diff(existing()).affectedKeys().hasOnly(['dateDebutStage', 'updatedAt']))
+        (isCoordinateur() && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'professeurReferentId', 'updatedAt'])) ||
+        (isProfesseur() && incoming().diff(existing()).affectedKeys().hasOnly(['dateDebutStage', 'professeurReferentId', 'updatedAt']))
       );
       allow delete: if isValidId(classeId) && isCoordinateur();
     }
@@ -400,8 +402,8 @@ service cloud.firestore {
 
       allow create: if isProfesseur() && isValidId(groupeId) && isValidGroupe(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == groupeId && exists(/databases/$(database)/documents/classes/$(incoming().classeId));
       allow update: if isValidId(groupeId) && isValidGroupe(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
-        (isCoordinateur() && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'classeId', 'dateDebutStage', 'updatedAt'])) ||
-        (isProfesseur() && incoming().diff(existing()).affectedKeys().hasOnly(['dateDebutStage', 'updatedAt']))
+        (isCoordinateur() && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'classeId', 'dateDebutStage', 'professeurReferentId', 'updatedAt'])) ||
+        (isProfesseur() && incoming().diff(existing()).affectedKeys().hasOnly(['dateDebutStage', 'professeurReferentId', 'updatedAt']))
       );
       allow delete: if isValidId(groupeId) && isCoordinateur();
     }
