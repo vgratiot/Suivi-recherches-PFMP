@@ -45,6 +45,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import { getPublicAppBaseUrl } from '../utils/helpers';
 
 export const APP_BACKUP_KEY = 'lpo_jules_verne_suivi_stages_prod_v1';
 export const MAX_FILE_SIZE_BYTES = 700 * 1024; // 700 Ko (sous la limite 1 MiB Firestore)
@@ -1474,6 +1475,7 @@ class FirestoreDataService {
       prenom?: string;
       eleveId?: string;
       classeIdsGerees?: string[];
+      baseUrl?: string;
     },
     actorUserId: string
   ): Promise<{ token: string; url: string; preinscriptionId: string }> {
@@ -1523,7 +1525,8 @@ class FirestoreDataService {
       inviteSentAt: new Date().toISOString(),
     });
 
-    const url = `${window.location.origin}/?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
+    const base = (payload.baseUrl || getPublicAppBaseUrl()).replace(/\/+$/, '');
+    const url = `${base}/?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
 
     await this.upsertJournalEntry(
       actorUserId,

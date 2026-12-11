@@ -266,6 +266,28 @@ export function formatBytes(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
 }
 
+export const PUBLIC_APP_URL_STORAGE_KEY = 'lpo_jv_public_app_url';
+
+export function getDefaultPublicAppBaseUrl(): string {
+  const origin = window.location.origin.replace(/\/+$/, '');
+  if (/^https:\/\/ais-dev-/i.test(origin)) {
+    return origin.replace(/^https:\/\/ais-dev-/i, 'https://ais-pre-');
+  }
+  return origin;
+}
+
+export function getPublicAppBaseUrl(): string {
+  try {
+    const custom = window.localStorage.getItem(PUBLIC_APP_URL_STORAGE_KEY)?.trim().replace(/\/+$/, '');
+    if (custom && /^https?:\/\//i.test(custom)) {
+      return custom;
+    }
+  } catch {
+    // Ignore storage access issues
+  }
+  return getDefaultPublicAppBaseUrl();
+}
+
 export function downloadTextFile(filename: string, content: string, mime = 'text/plain;charset=utf-8'): void {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);

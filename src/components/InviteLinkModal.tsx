@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, Link2, Mail, RefreshCw, Send, X } from 'lucide-react';
+import { Check, Copy, Globe, KeyRound, Link2, Mail, RefreshCw, Send, X } from 'lucide-react';
 import { roleLabel, useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
 import { RoleUtilisateur } from '../types';
+import {
+  getDefaultPublicAppBaseUrl,
+  getPublicAppBaseUrl,
+  PUBLIC_APP_URL_STORAGE_KEY,
+} from '../utils/helpers';
 
 export interface InviteTarget {
   email: string;
@@ -20,11 +25,23 @@ interface InviteLinkModalProps {
 
 export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClose }) => {
   const { currentUser, refreshState, notify } = useApp();
-  const [inviteUrl, setInviteUrl] = useState('');
+  const [inviteToken, setInviteToken] = useState('');
+  const [baseUrlInput, setBaseUrlInput] = useState(() => getPublicAppBaseUrl());
+  const [showBaseUrlEdit, setShowBaseUrlEdit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sendingEmailLink, setSendingEmailLink] = useState(false);
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const normalizedBaseUrl =
+    /^https?:\/\//i.test(baseUrlInput.trim())
+      ? baseUrlInput.trim().replace(/\/+$/, '')
+      : getPublicAppBaseUrl();
+
+  const inviteUrl =
+    inviteToken && target
+      ? `${normalizedBaseUrl}/?invite=${encodeURIComponent(inviteToken)}&email=${encodeURIComponent(target.email.trim().toLowerCase())}`
+      : '';
 
   const generateLink = async (t: InviteTarget) => {
     if (!currentUser) return;
@@ -32,8 +49,11 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
     setErrorMsg('');
     setCopied(false);
     try {
-      const res = await dataService.createAccountInviteLink(t, currentUser.id);
-      setInviteUrl(res.url);
+      const res = await dataService.createAccountInviteLink(
+        { ...t, baseUrl: normalizedBaseUrl },
+        currentUser.id
+      );
+      setInviteToken(res.token);
       await refreshState();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Impossible de générer le lien.');
@@ -44,7 +64,7 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
 
   useEffect(() => {
     if (target) {
-      setInviteUrl('');
+      setInviteToken('');
       generateLink(target);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,6 +73,27 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
   if (!target || !currentUser) return null;
 
   const fullName = `${target.prenom ?? ''} ${target.nom ?? ''}`.trim() || target.email;
+
+  const handleSaveBaseUrl = (nextUrl: string) => {
+    const clean = nextUrl.trim().replace(/\/+$/, '');
+    try {
+      if (!clean || clean === getDefaultPublicAppBaseUrl()) {
+        window.localStorage.removeItem(PUBLIC_APP_URL_STORAGE_KEY);
+        setBaseUrlInput(getDefaultPublicAppBaseUrl());
+      } else {
+        if (!/^https?:\/\//i.test(clean)) {
+          notify('L’adresse doit commencer par https:// ou http://.', 'error');
+          return;
+        }
+        window.localStorage.setItem(PUBLIC_APP_URL_STORAGE_KEY, clean);
+        setBaseUrlInput(clean);
+      }
+      setShowBaseUrlEdit(false);
+      notify('Adresse publique du lien mise à jour.', 'success');
+    } catch {
+      setShowBaseUrlEdit(false);
+    }
+  };
 
   const handleCopy = async () => {
     if (!inviteUrl) return;
@@ -80,7 +121,7 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
   const handleSendFirebaseEmailLink = async () => {
     setSendingEmailLink(true);
     try {
-      const continueUrl = `${window.location.origin}/?email=${encodeURIComponent(target.email.trim().toLowerCase())}&setupPassword=1`;
+      const continueUrl = `${normalizedBaseUrl}/?email=${encodeURIComponent(target.email.trim().toLowerCase())}&setupPassword=1`;
       await dataService.sendFirebaseEmailSignInLink(target.email, continueUrl, currentUser.id);
       await refreshState();
       notify(`Lien de connexion Firebase envoyé par email à ${target.email}.`, 'success');
@@ -170,6 +211,52 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                 <p className="text-xs text-slate-500 leading-relaxed">
                   En ouvrant ce lien, l’utilisateur pourra définir directement son mot de passe pour créer son compte et accéder à son espace activé.
                 </p>
+              </div>
+
+              <div className="rounded-lg border border-[#192F59]/15 bg-[#EEF3FA] p-3 text-xs text-slate-700 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#192F59]">
+                    <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Adresse publique utilisée</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowBaseUrlEdit((v) => !v)}
+                    className="text-xs font-medium text-[#27874B] hover:underline"
+                  >
+                    {showBaseUrlEdit ? 'Fermer' : 'Modifier l’URL'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Pour éviter une erreur <strong>403</strong> aux élèves, le lien pointe vers l’adresse de partage publique (et non l’URL privée de prévisualisation <code className="font-mono">ais-dev-</code>). Vérifiez que l’application est bien partagée/publiée (bouton <strong>Share</strong> / déploiement) et que ce domaine est autorisé dans Firebase Authentication.
+                </p>
+                {showBaseUrlEdit && (
+                  <div className="pt-1 space-y-2">
+                    <input
+                      type="url"
+                      value={baseUrlInput}
+                      onChange={(e) => setBaseUrlInput(e.target.value)}
+                      placeholder="https://..."
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveBaseUrl(baseUrlInput)}
+                        className="rounded-lg bg-[#192F59] px-3 py-1 text-xs font-medium text-white hover:bg-[#162A50]"
+                      >
+                        Appliquer cette URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveBaseUrl('')}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Réinitialiser par défaut
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
