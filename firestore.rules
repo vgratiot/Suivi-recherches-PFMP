@@ -65,19 +65,19 @@ service cloud.firestore {
       return request.auth.token.email.lower().replace('@', '_at_').replace('\\.', '_dot_').replace('[^a-zA-Z0-9_\\-]', '_');
     }
 
-    function isEleveRecordOwner(data) {
+    function isEleveRecordOwner(eleveId, data) {
       return isActiveUser() && (
         ('ownerUid' in data && data.ownerUid == request.auth.uid) ||
-        (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && data.id == myUserData().eleveId) ||
-        ('ownerEmail' in data && data.ownerEmail is string && data.ownerEmail.size() > 0 && data.ownerEmail.lower() == request.auth.token.email.lower())
+        (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && myUserData().eleveId == eleveId) ||
+        (isVerifiedUser() && 'ownerEmail' in data && data.ownerEmail is string && data.ownerEmail.size() > 0 && data.ownerEmail.lower() == request.auth.token.email.lower())
       );
     }
 
     function isEleveChildOwner(data) {
       return isActiveUser() && (
         ('ownerUid' in data && data.ownerUid == request.auth.uid) ||
-        (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && data.eleveId == myUserData().eleveId) ||
-        ('ownerEmail' in data && data.ownerEmail is string && data.ownerEmail.size() > 0 && data.ownerEmail.lower() == request.auth.token.email.lower())
+        (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && 'eleveId' in data && data.eleveId == myUserData().eleveId) ||
+        (isVerifiedUser() && 'ownerEmail' in data && data.ownerEmail is string && data.ownerEmail.size() > 0 && data.ownerEmail.lower() == request.auth.token.email.lower())
       );
     }
 
@@ -86,7 +86,7 @@ service cloud.firestore {
     }
 
     function isOptStr(data, field, maxLen) {
-      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
     }
 
     function isStrList(val, maxItems) {
@@ -106,7 +106,7 @@ service cloud.firestore {
     }
 
     function hasOptCreatedTimestamp(data) {
-      return !('createdAt' in data) || data.createdAt is timestamp;
+      return !('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp;
     }
 
     // =========================================================
@@ -194,11 +194,28 @@ service cloud.firestore {
         isStrList(data.groupeIds, 20) &&
         isOptStr(data, 'identifiantPronote', 60) &&
         isOptStr(data, 'dateNaissance', 20) &&
-        isOptStr(data, 'projetProfessionnel', 300) &&
+        isOptStr(data, 'projetProfessionnel', 500) &&
         isOptStr(data, 'professeurReferentId', 128) &&
         data.statut in ['actif', 'archive'] &&
         isOptStr(data, 'dateArchivage', 30) &&
         isOptStr(data, 'dateDebutStage', 20);
+    }
+
+    function isValidEleveUpdate(newData, oldData) {
+      return newData.diff(oldData).affectedKeys().hasOnly(['utilisateurId', 'ownerUid', 'ownerEmail', 'classeId', 'groupeIds', 'identifiantPronote', 'dateNaissance', 'projetProfessionnel', 'professeurReferentId', 'statut', 'dateArchivage', 'dateDebutStage', 'updatedAt']) &&
+        newData.updatedAt == request.time &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['utilisateurId']) || isStr(newData.utilisateurId, 1, 128)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['ownerUid']) || isOptStr(newData, 'ownerUid', 128)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['ownerEmail']) || isOptStr(newData, 'ownerEmail', 200)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['classeId']) || isValidId(newData.classeId)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['groupeIds']) || isStrList(newData.groupeIds, 20)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['identifiantPronote']) || isOptStr(newData, 'identifiantPronote', 60)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['dateNaissance']) || isOptStr(newData, 'dateNaissance', 20)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['projetProfessionnel']) || isOptStr(newData, 'projetProfessionnel', 500)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['professeurReferentId']) || isOptStr(newData, 'professeurReferentId', 128)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['statut']) || newData.statut in ['actif', 'archive']) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['dateArchivage']) || isOptStr(newData, 'dateArchivage', 30)) &&
+        (!newData.diff(oldData).affectedKeys().hasAny(['dateDebutStage']) || isOptStr(newData, 'dateDebutStage', 20));
     }
 
     function isValidDocument(data) {
@@ -426,15 +443,17 @@ service cloud.firestore {
 
     // 5. Élèves
     match /eleves/{eleveId} {
-      allow get: if isValidId(eleveId) && (isProfesseur() || (resource != null && isEleveRecordOwner(existing())));
+      allow get: if isValidId(eleveId) && (isProfesseur() || (resource != null && isEleveRecordOwner(eleveId, existing())));
       allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.id == myUserData().eleveId) || (isVerifiedUser() && request.auth.token.email.size() > 0 && resource.data.ownerEmail == request.auth.token.email.lower())));
 
-      allow create: if isProfesseur() && isValidId(eleveId) && isValidEleve(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == eleveId && exists(/databases/$(database)/documents/classes/$(incoming().classeId));
+      allow create: if isProfesseur() && isValidId(eleveId) && isValidEleve(incoming()) && hasCreatedTimestamps(incoming()) &&
+        incoming().id == eleveId &&
+        exists(/databases/$(database)/documents/classes/$(incoming().classeId));
 
-      allow update: if isActiveUser() && isValidId(eleveId) && isValidEleve(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
+      allow update: if isActiveUser() && isValidId(eleveId) && isValidEleveUpdate(incoming(), existing()) && hasUpdatedTimestamps(incoming()) && (!('id' in existing()) || incoming().id == existing().id) && (
         isProfesseur() ||
-        (isEleveRecordOwner(existing()) && incoming().classeId == existing().classeId && incoming().statut == existing().statut && incoming().diff(existing()).affectedKeys().hasOnly(['projetProfessionnel', 'updatedAt'])) ||
-        (isEleveRecordOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().id)) && incoming().ownerUid == request.auth.uid && incoming().utilisateurId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'utilisateurId', 'updatedAt']))
+        (isEleveRecordOwner(eleveId, existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['projetProfessionnel', 'updatedAt'])) ||
+        (isEleveRecordOwner(eleveId, existing()) && incoming().ownerUid == request.auth.uid && incoming().utilisateurId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'utilisateurId', 'updatedAt']))
       );
 
       allow delete: if isValidId(eleveId) && isAdmin();
@@ -453,7 +472,7 @@ service cloud.firestore {
       allow update: if isActiveUser() && isValidId(documentId) && isValidDocument(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().eleveId == existing().eleveId && (
         isProfesseur() ||
         (existing().statut != 'Validé' && isEleveChildOwner(existing()) && incoming().statut == 'Déposé' && incoming().commentaire == existing().commentaire && incoming().diff(existing()).affectedKeys().hasOnly(['statut', 'version', 'nomFichier', 'fileKey', 'mimeType', 'taille', 'dateDepot', 'historiqueVersions', 'ownerUid', 'updatedAt'])) ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && ((isVerifiedUser() && 'ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
 
       allow delete: if isValidId(documentId) && isAdmin();
@@ -470,7 +489,7 @@ service cloud.firestore {
 
       allow update: if isActiveUser() && isValidId(fileId) && isValidFichier(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
         isAdmin() ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && ((isVerifiedUser() && 'ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
 
       allow delete: if isValidId(fileId) && isAdmin();
@@ -488,7 +507,7 @@ service cloud.firestore {
       allow update: if isActiveUser() && isValidId(demandeId) && isValidDemande(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().eleveId == existing().eleveId && (
         isProfesseur() ||
         (existing().statut != 'Stage confirmé' && isEleveChildOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['entrepriseNom', 'entrepriseCommune', 'entrepriseContact', 'statut', 'dateEnvoi', 'dateRelance', 'moyenUtilise', 'dateEntretien', 'resultat', 'historiqueEchanges', 'ownerUid', 'updatedAt'])) ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && ((isVerifiedUser() && 'ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
 
       allow delete: if isValidId(demandeId) && (
@@ -505,7 +524,7 @@ service cloud.firestore {
       allow create: if isProfesseur() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == historiqueId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId));
       allow update: if isActiveUser() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
         isAdmin() ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && ((isVerifiedUser() && 'ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
       allow delete: if isValidId(historiqueId) && isAdmin();
     }

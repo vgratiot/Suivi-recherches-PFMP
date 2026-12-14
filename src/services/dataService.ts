@@ -271,7 +271,7 @@ class FirestoreDataService {
     const existing = await fsGetDoc<Utilisateur>('utilisateurs', uid);
     if (existing) {
       const clean = this.stripDocMeta(existing as unknown as Record<string, unknown>) as unknown as Utilisateur;
-      if (clean.eleveId && clean.statut === 'actif') {
+      if (clean.role === 'eleve' && clean.eleveId && clean.statut === 'actif') {
         await this.claimEleveOwnershipIfNeeded(clean.eleveId, uid, email);
       }
       return clean;
@@ -346,7 +346,7 @@ class FirestoreDataService {
 
     await fsSetDoc('utilisateurs', uid, newUserDoc);
 
-    if (eleveId && statut === 'actif') {
+    if (role === 'eleve' && eleveId && statut === 'actif') {
       await this.claimEleveOwnershipIfNeeded(eleveId, uid, email);
     }
 
@@ -757,26 +757,34 @@ class FirestoreDataService {
       });
     }
 
-    await fsUpdateDoc('eleves', eleveId, {
-      utilisateurId: nextUtilisateurId,
-      ownerUid: nextOwnerUid,
-      ownerEmail: nextEmail,
-      groupeIds: patch.groupeIds !== undefined ? patch.groupeIds.slice(0, 20) : eleve.groupeIds,
-      identifiantPronote:
-        patch.identifiantPronote !== undefined ? clip(patch.identifiantPronote, 60) : eleve.identifiantPronote,
-      dateNaissance: patch.dateNaissance !== undefined ? clip(patch.dateNaissance, 20) : eleve.dateNaissance,
-      dateDebutStage:
-        patch.dateDebutStage !== undefined ? clip(patch.dateDebutStage, 20) : eleve.dateDebutStage,
-      projetProfessionnel:
-        patch.projetProfessionnel !== undefined
-          ? clip(patch.projetProfessionnel, 300)
-          : eleve.projetProfessionnel,
-      professeurReferentId:
-        patch.professeurReferentId !== undefined
-          ? clip(patch.professeurReferentId, 128)
-          : eleve.professeurReferentId,
+    const eleveUpdatePayload: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (patch.email !== undefined) {
+      if (nextUtilisateurId) eleveUpdatePayload.utilisateurId = nextUtilisateurId;
+      eleveUpdatePayload.ownerUid = nextOwnerUid;
+      eleveUpdatePayload.ownerEmail = nextEmail;
+    }
+    if (patch.groupeIds !== undefined) {
+      eleveUpdatePayload.groupeIds = patch.groupeIds.slice(0, 20);
+    }
+    if (patch.identifiantPronote !== undefined) {
+      eleveUpdatePayload.identifiantPronote = clip(patch.identifiantPronote, 60);
+    }
+    if (patch.dateNaissance !== undefined) {
+      eleveUpdatePayload.dateNaissance = clip(patch.dateNaissance, 20);
+    }
+    if (patch.dateDebutStage !== undefined) {
+      eleveUpdatePayload.dateDebutStage = clip(patch.dateDebutStage, 20);
+    }
+    if (patch.projetProfessionnel !== undefined) {
+      eleveUpdatePayload.projetProfessionnel = clip(patch.projetProfessionnel, 300);
+    }
+    if (patch.professeurReferentId !== undefined) {
+      eleveUpdatePayload.professeurReferentId = clip(patch.professeurReferentId, 128);
+    }
+
+    await fsUpdateDoc('eleves', eleveId, eleveUpdatePayload);
 
     const stageDateUpdatedOnly =
       patch.dateDebutStage !== undefined &&

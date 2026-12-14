@@ -200,7 +200,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setActiveScreen('fiche_eleve');
         } else {
           setSelectedEleveId(null);
-          setActiveScreen((prev) => (prev === 'connexion' ? 'tableau_de_bord' : prev));
+          setActiveScreen('tableau_de_bord');
         }
       } catch (err) {
         setAsyncError(err instanceof Error ? err : new Error(String(err)));
@@ -249,6 +249,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUser(null);
         setState(emptyAppState());
         setSelectedEleveId(null);
+        setActiveScreen('tableau_de_bord');
         setNeedsEmailVerification(false);
         setLoadingData(false);
         return;
@@ -434,6 +435,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(null);
     setState(emptyAppState());
     setSelectedEleveId(null);
+    setActiveScreen('tableau_de_bord');
     setNeedsEmailVerification(false);
     setNeedsPasswordSetup(false);
     notify('Vous avez été déconnecté(e).', 'info');
