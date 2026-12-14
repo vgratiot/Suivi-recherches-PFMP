@@ -102,7 +102,7 @@ service cloud.firestore {
     }
 
     function hasUpdatedTimestamps(data) {
-      return data.createdAt == existing().createdAt && data.updatedAt == request.time;
+      return (!('createdAt' in existing()) || data.createdAt == existing().createdAt) && data.updatedAt == request.time;
     }
 
     // =========================================================

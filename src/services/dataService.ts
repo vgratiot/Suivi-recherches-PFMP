@@ -378,27 +378,35 @@ class FirestoreDataService {
     if (!el) return;
 
     if (el.ownerUid !== uid || el.utilisateurId !== uid) {
-      await fsUpdateDoc('eleves', eleveId, {
-        ownerUid: uid,
-        utilisateurId: uid,
-        updatedAt: serverTimestamp(),
-      });
+      try {
+        await fsUpdateDoc('eleves', eleveId, {
+          ownerUid: uid,
+          utilisateurId: uid,
+          updatedAt: serverTimestamp(),
+        });
+      } catch {
+        // Ne pas bloquer la connexion si un ancien dossier élève ne peut pas être migré automatiquement
+      }
     }
 
     // Mettre à jour ownerUid sur les documents/demandes/historique/fichiers liés si nécessaire
     const collectionsToClaim = ['documents', 'demandes', 'historiqueClasses', 'fichiers'] as const;
     for (const colName of collectionsToClaim) {
-      const items = await fsGetDocs<{ id: string; ownerUid?: string; ownerEmail?: string }>(
-        query(collection(db, colName), where('eleveId', '==', eleveId), limit(100)),
-        colName
-      );
-      for (const item of items) {
-        if (item.ownerUid !== uid && (!item.ownerEmail || normalizeEmail(item.ownerEmail) === normalizeEmail(email))) {
-          await fsUpdateDoc(colName, item.id, {
-            ownerUid: uid,
-            updatedAt: serverTimestamp(),
-          });
+      try {
+        const items = await fsGetDocs<{ id: string; ownerUid?: string; ownerEmail?: string }>(
+          query(collection(db, colName), where('eleveId', '==', eleveId), limit(100)),
+          colName
+        );
+        for (const item of items) {
+          if (item.ownerUid !== uid && (!item.ownerEmail || normalizeEmail(item.ownerEmail) === normalizeEmail(email))) {
+            await fsUpdateDoc(colName, item.id, {
+              ownerUid: uid,
+              updatedAt: serverTimestamp(),
+            }).catch(() => {});
+          }
         }
+      } catch {
+        // Ignorer les erreurs non critiques de synchronisation ownerUid
       }
     }
   }
@@ -1622,8 +1630,8 @@ class FirestoreDataService {
     const fileKey = crypto.randomUUID();
     const fileName = clip(payload.file.name, 255) || 'document';
     const mimeType = clip(payload.file.type || 'application/octet-stream', 120);
-    const ownerUid = eleve.ownerUid ?? '';
-    const ownerEmail = eleve.ownerEmail ?? '';
+    const ownerUid = eleve.ownerUid || auth.currentUser?.uid || '';
+    const ownerEmail = eleve.ownerEmail || normalizeEmail(auth.currentUser?.email) || '';
 
     await fsSetDoc('fichiers', fileKey, {
       id: fileKey,
@@ -1804,8 +1812,8 @@ class FirestoreDataService {
     const created: DemandeStage = {
       id,
       eleveId: eleve.id,
-      ownerUid: eleve.ownerUid ?? '',
-      ownerEmail: eleve.ownerEmail ?? '',
+      ownerUid: eleve.ownerUid || auth.currentUser?.uid || '',
+      ownerEmail: eleve.ownerEmail || normalizeEmail(auth.currentUser?.email) || '',
       entrepriseNom: clip(payload.entrepriseNom, 160),
       entrepriseCommune: clip(payload.entrepriseCommune, 120),
       entrepriseContact: clip(payload.entrepriseContact, 160),
