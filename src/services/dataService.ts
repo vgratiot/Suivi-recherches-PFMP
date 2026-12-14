@@ -354,7 +354,7 @@ class FirestoreDataService {
       await fsDeleteDoc('invitations', inviteToken).catch(() => {});
     }
 
-    if (preKey && (pre || validInvite)) {
+    if (preKey && firebaseUser.emailVerified && (pre || validInvite)) {
       await fsDeleteDoc('preinscriptions', preKey).catch(() => {});
     }
 
@@ -374,7 +374,7 @@ class FirestoreDataService {
   }
 
   private async claimEleveOwnershipIfNeeded(eleveId: string, uid: string, email: string): Promise<void> {
-    const el = await fsGetDoc<Eleve>('eleves', eleveId);
+    const el = await fsGetDoc<Eleve>('eleves', eleveId).catch(() => null);
     if (!el) return;
 
     if (el.ownerUid !== uid || el.utilisateurId !== uid) {
@@ -393,7 +393,7 @@ class FirestoreDataService {
         colName
       );
       for (const item of items) {
-        if (item.ownerUid !== uid && normalizeEmail(item.ownerEmail) === normalizeEmail(email)) {
+        if (item.ownerUid !== uid && (!item.ownerEmail || normalizeEmail(item.ownerEmail) === normalizeEmail(email))) {
           await fsUpdateDoc(colName, item.id, {
             ownerUid: uid,
             updatedAt: serverTimestamp(),
@@ -420,7 +420,7 @@ class FirestoreDataService {
 
       let elevesRaw: Eleve[] = [];
       if (currentUser.eleveId) {
-        const directEleve = await fsGetDoc<Eleve>('eleves', currentUser.eleveId);
+        const directEleve = await fsGetDoc<Eleve>('eleves', currentUser.eleveId).catch(() => null);
         if (directEleve) elevesRaw = [directEleve];
       }
       if (elevesRaw.length === 0) {

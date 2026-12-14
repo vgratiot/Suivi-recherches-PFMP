@@ -30,7 +30,10 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     try {
       const parsed = JSON.parse(raw) as { error?: string; operationType?: string; path?: string };
       if (parsed && parsed.error) {
-        friendly = parsed.error;
+        friendly =
+          parsed.operationType && parsed.path
+            ? `${parsed.error} (${parsed.operationType} · ${parsed.path})`
+            : parsed.error;
       }
     } catch {
       // ignore non-JSON message
