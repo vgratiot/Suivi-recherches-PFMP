@@ -411,7 +411,7 @@ service cloud.firestore {
     // 5. Élèves
     match /eleves/{eleveId} {
       allow get: if isValidId(eleveId) && (isProfesseur() || (resource != null && isEleveRecordOwner(existing())));
-      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.id == myUserData().eleveId)));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.id == myUserData().eleveId) || (isVerifiedUser() && request.auth.token.email.size() > 0 && resource.data.ownerEmail == request.auth.token.email.lower())));
 
       allow create: if isProfesseur() && isValidId(eleveId) && isValidEleve(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == eleveId && exists(/databases/$(database)/documents/classes/$(incoming().classeId));
 
@@ -427,7 +427,7 @@ service cloud.firestore {
     // 6. Documents de recherche
     match /documents/{documentId} {
       allow get: if isValidId(documentId) && (isProfesseur() || (resource != null && isEleveChildOwner(existing())));
-      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId)));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId) || (isVerifiedUser() && request.auth.token.email.size() > 0 && resource.data.ownerEmail == request.auth.token.email.lower())));
 
       allow create: if isActiveUser() && isValidId(documentId) && isValidDocument(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == documentId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId)) && (
         isProfesseur() ||
@@ -463,7 +463,7 @@ service cloud.firestore {
     // 8. Demandes de stage
     match /demandes/{demandeId} {
       allow get: if isValidId(demandeId) && (isProfesseur() || (resource != null && isEleveChildOwner(existing())));
-      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId)));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId) || (isVerifiedUser() && request.auth.token.email.size() > 0 && resource.data.ownerEmail == request.auth.token.email.lower())));
 
       allow create: if isActiveUser() && isValidId(demandeId) && isValidDemande(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == demandeId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId)) && (
         isProfesseur() || isEleveChildOwner(incoming())
@@ -484,7 +484,7 @@ service cloud.firestore {
     // 9. Historique des classes
     match /historiqueClasses/{historiqueId} {
       allow get: if isValidId(historiqueId) && (isProfesseur() || (resource != null && isEleveChildOwner(existing())));
-      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId)));
+      allow list: if isProfesseur() || (isActiveUser() && (resource.data.ownerUid == request.auth.uid || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId.size() > 0 && resource.data.eleveId == myUserData().eleveId) || (isVerifiedUser() && request.auth.token.email.size() > 0 && resource.data.ownerEmail == request.auth.token.email.lower())));
 
       allow create: if isProfesseur() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == historiqueId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId));
       allow update: if isActiveUser() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (

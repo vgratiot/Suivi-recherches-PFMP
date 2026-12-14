@@ -106,7 +106,10 @@ export const FicheEleveScreen: React.FC = () => {
   const [demMoyen, setDemMoyen] = useState<MoyenContact>('Email');
   const [demResultat, setDemResultat] = useState('');
 
-  const user = eleve ? state.utilisateurs.find((u) => u.id === eleve.utilisateurId) : undefined;
+  const user = eleve
+    ? state.utilisateurs.find((u) => u.id === eleve.utilisateurId) ??
+      (currentUser?.role === 'eleve' ? currentUser : undefined)
+    : undefined;
   const classe = eleve ? state.classes.find((c) => c.id === eleve.classeId) : undefined;
   const groupes = useMemo(
     () => (eleve ? state.groupes.filter((g) => eleve.groupeIds.includes(g.id)) : []),

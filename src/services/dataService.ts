@@ -437,6 +437,12 @@ class FirestoreDataService {
           'eleves'
         );
       }
+      if (elevesRaw.length === 0 && currentUser.email) {
+        elevesRaw = await fsGetDocs<Eleve>(
+          query(collection(db, 'eleves'), where('ownerEmail', '==', normalizeEmail(currentUser.email)), limit(10)),
+          'eleves'
+        ).catch(() => []);
+      }
 
       const targetEleve = elevesRaw[0];
       let docsRaw: DocumentRecherche[] = [];
@@ -447,7 +453,9 @@ class FirestoreDataService {
       if (targetEleve) {
         const childConstraint = currentUser.eleveId
           ? where('eleveId', '==', currentUser.eleveId)
-          : where('ownerUid', '==', uid);
+          : targetEleve.ownerUid === uid
+          ? where('ownerUid', '==', uid)
+          : where('ownerEmail', '==', normalizeEmail(currentUser.email));
         const targetClasse = classesRaw.find((c) => c.id === targetEleve.classeId);
         const targetGroupes = groupesRaw.filter((g) => targetEleve.groupeIds.includes(g.id));
         const resolvedReferentId =
