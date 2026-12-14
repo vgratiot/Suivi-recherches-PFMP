@@ -311,9 +311,9 @@ export const ListeElevesScreen: React.FC = () => {
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#27874B] focus:outline-none"
           >
             <option value="all">Tous statuts</option>
-            <option value="vert">Stage confirmé</option>
-            <option value="orange">En cours</option>
-            <option value="rouge">Aucune demande</option>
+            <option value="vert">Vert : Stage confirmé</option>
+            <option value="orange">Orange : En cours / À relancer / À valider</option>
+            <option value="rouge">Rouge : Aucune demande</option>
           </select>
           <select
             value={dossierFilter}
@@ -375,7 +375,7 @@ export const ListeElevesScreen: React.FC = () => {
                           </p>
                         )}
                       </div>
-                      <FeuTricoloreBadge feu={feu} compact />
+                      <FeuTricoloreBadge feu={feu} demandes={dems} />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -517,7 +517,7 @@ export const ListeElevesScreen: React.FC = () => {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <FeuTricoloreBadge feu={feu} />
+                          <FeuTricoloreBadge feu={feu} demandes={dems} />
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums font-medium text-slate-800">
                           {dems.length}

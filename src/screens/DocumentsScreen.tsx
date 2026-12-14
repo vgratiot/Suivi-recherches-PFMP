@@ -1,10 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Download, FileText, FileUp, MessageSquare, Search } from 'lucide-react';
+import { NextActionBanner } from '../components/NextActionBanner';
 import { DocumentStatusBadge } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
 import { StatutDocument, TypeDocument } from '../types';
-import { formatBytes, formatDateFR } from '../utils/helpers';
+import {
+  formatBytes,
+  formatDateFR,
+  getEffectiveStageDate,
+  getNextStudentAction,
+} from '../utils/helpers';
 
 export const DocumentsScreen: React.FC = () => {
   const {
@@ -15,6 +21,7 @@ export const DocumentsScreen: React.FC = () => {
     accessibleClasses,
     accessibleEleves,
     accessibleDocuments,
+    accessibleDemandes,
     navigate,
     notify,
   } = useApp();
@@ -29,6 +36,13 @@ export const DocumentsScreen: React.FC = () => {
   const [reviewComment, setReviewComment] = useState('');
 
   const isStaff = currentUser?.role !== 'eleve';
+
+  const studentNextAction = useMemo(() => {
+    if (isStaff || !currentEleve) return null;
+    const cls = accessibleClasses.find((c) => c.id === currentEleve.classeId);
+    const effectiveStage = getEffectiveStageDate(currentEleve, cls, state.groupes);
+    return getNextStudentAction(accessibleDemandes, accessibleDocuments, effectiveStage);
+  }, [isStaff, currentEleve, accessibleClasses, state.groupes, accessibleDemandes, accessibleDocuments]);
 
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -112,6 +126,17 @@ export const DocumentsScreen: React.FC = () => {
           <span>Modèles de CV et lettres</span>
         </button>
       </div>
+
+      {studentNextAction && (
+        <NextActionBanner
+          action={studentNextAction}
+          onActionClick={(targetTab) => {
+            if (targetTab === 'demandes') {
+              navigate('demandes');
+            }
+          }}
+        />
+      )}
 
       {/* Vue spécifique Élève */}
       {!isStaff && currentEleve && (

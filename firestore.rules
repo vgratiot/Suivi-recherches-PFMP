@@ -105,12 +105,17 @@ service cloud.firestore {
       return (!('createdAt' in existing()) || data.createdAt == existing().createdAt) && data.updatedAt == request.time;
     }
 
+    function hasOptCreatedTimestamp(data) {
+      return !('createdAt' in data) || data.createdAt is timestamp;
+    }
+
     // =========================================================
     // ENTITY VALIDATION BLUEPRINTS
     // =========================================================
     function isValidUtilisateur(data) {
-      return data.keys().hasAll(['id', 'identifiant', 'role', 'nom', 'prenom', 'email', 'statut', 'modeAuthentification', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'identifiant', 'role', 'nom', 'prenom', 'email', 'statut', 'modeAuthentification', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'uid', 'identifiant', 'role', 'nom', 'prenom', 'email', 'statut', 'modeAuthentification', 'classeIdsGerees', 'eleveId', 'inviteToken', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isOptStr(data, 'uid', 128) &&
         isStr(data.identifiant, 1, 100) &&
@@ -126,8 +131,9 @@ service cloud.firestore {
     }
 
     function isValidPreinscription(data) {
-      return data.keys().hasAll(['id', 'email', 'role', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'email', 'role', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'email', 'role', 'nom', 'prenom', 'eleveId', 'classeIdsGerees', 'inviteToken', 'inviteSentAt', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isStr(data.email, 3, 200) &&
         data.role in ['eleve', 'professeur', 'coordinateur', 'admin'] &&
@@ -140,8 +146,9 @@ service cloud.firestore {
     }
 
     function isValidInvitation(data) {
-      return data.keys().hasAll(['id', 'email', 'role', 'createdBy', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'email', 'role', 'createdBy', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'email', 'role', 'nom', 'prenom', 'eleveId', 'classeIdsGerees', 'createdBy', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isStr(data.email, 3, 200) &&
         data.role in ['eleve', 'professeur', 'coordinateur', 'admin'] &&
@@ -153,8 +160,9 @@ service cloud.firestore {
     }
 
     function isValidClasse(data) {
-      return data.keys().hasAll(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'nom', 'niveau', 'anneeScolaire', 'dateDebutStage', 'professeurReferentId', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isStr(data.nom, 1, 80) &&
         data.niveau in ['CAP', 'Bac Pro'] &&
@@ -164,8 +172,9 @@ service cloud.firestore {
     }
 
     function isValidGroupe(data) {
-      return data.keys().hasAll(['id', 'nom', 'classeId', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'nom', 'classeId', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'nom', 'classeId', 'dateDebutStage', 'professeurReferentId', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isStr(data.nom, 1, 80) &&
         isValidId(data.classeId) &&
@@ -174,49 +183,52 @@ service cloud.firestore {
     }
 
     function isValidEleve(data) {
-      return data.keys().hasAll(['id', 'utilisateurId', 'ownerUid', 'ownerEmail', 'classeId', 'groupeIds', 'identifiantPronote', 'dateNaissance', 'projetProfessionnel', 'professeurReferentId', 'statut', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'utilisateurId', 'classeId', 'groupeIds', 'statut', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'utilisateurId', 'ownerUid', 'ownerEmail', 'classeId', 'groupeIds', 'identifiantPronote', 'dateNaissance', 'projetProfessionnel', 'professeurReferentId', 'statut', 'dateArchivage', 'dateDebutStage', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isStr(data.utilisateurId, 1, 128) &&
-        isStr(data.ownerUid, 0, 128) &&
-        isStr(data.ownerEmail, 0, 200) &&
+        isOptStr(data, 'ownerUid', 128) &&
+        isOptStr(data, 'ownerEmail', 200) &&
         isValidId(data.classeId) &&
         isStrList(data.groupeIds, 20) &&
-        isStr(data.identifiantPronote, 0, 60) &&
-        isStr(data.dateNaissance, 0, 20) &&
-        isStr(data.projetProfessionnel, 0, 300) &&
-        isStr(data.professeurReferentId, 0, 128) &&
+        isOptStr(data, 'identifiantPronote', 60) &&
+        isOptStr(data, 'dateNaissance', 20) &&
+        isOptStr(data, 'projetProfessionnel', 300) &&
+        isOptStr(data, 'professeurReferentId', 128) &&
         data.statut in ['actif', 'archive'] &&
         isOptStr(data, 'dateArchivage', 30) &&
         isOptStr(data, 'dateDebutStage', 20);
     }
 
     function isValidDocument(data) {
-      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'type', 'statut', 'version', 'nomFichier', 'commentaire', 'dateDepot', 'historiqueVersions', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'eleveId', 'type', 'statut', 'version', 'historiqueVersions', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'type', 'statut', 'version', 'nomFichier', 'fileKey', 'mimeType', 'taille', 'commentaire', 'dateDepot', 'historiqueVersions', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isValidId(data.eleveId) &&
-        isStr(data.ownerUid, 0, 128) &&
-        isStr(data.ownerEmail, 0, 200) &&
+        isOptStr(data, 'ownerUid', 128) &&
+        isOptStr(data, 'ownerEmail', 200) &&
         data.type in ['CV', 'Lettre de motivation', 'Document réponse'] &&
         data.statut in ['À produire', 'Déposé', 'À corriger', 'Validé'] &&
         data.version is number && data.version >= 0 && data.version <= 500 &&
-        isStr(data.nomFichier, 0, 255) &&
+        isOptStr(data, 'nomFichier', 255) &&
         isOptStr(data, 'fileKey', 128) &&
         isOptStr(data, 'mimeType', 120) &&
         (!('taille' in data) || (data.taille is number && data.taille >= 0 && data.taille <= 800000)) &&
-        isStr(data.commentaire, 0, 1000) &&
-        isStr(data.dateDepot, 0, 30) &&
+        isOptStr(data, 'commentaire', 1000) &&
+        isOptStr(data, 'dateDepot', 30) &&
         isMapList(data.historiqueVersions, 50);
     }
 
     function isValidFichier(data) {
-      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'fileName', 'mimeType', 'size', 'base64', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'eleveId', 'fileName', 'mimeType', 'size', 'base64', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'fileName', 'mimeType', 'size', 'base64', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isValidId(data.eleveId) &&
-        isStr(data.ownerUid, 0, 128) &&
-        isStr(data.ownerEmail, 0, 200) &&
+        isOptStr(data, 'ownerUid', 128) &&
+        isOptStr(data, 'ownerEmail', 200) &&
         isStr(data.fileName, 1, 255) &&
         isStr(data.mimeType, 0, 120) &&
         data.size is number && data.size >= 0 && data.size <= 750000 &&
@@ -224,31 +236,33 @@ service cloud.firestore {
     }
 
     function isValidDemande(data) {
-      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'entrepriseNom', 'entrepriseCommune', 'entrepriseContact', 'statut', 'dateEnvoi', 'dateRelance', 'resultat', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'eleveId', 'entrepriseNom', 'entrepriseCommune', 'statut', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'entrepriseNom', 'entrepriseCommune', 'entrepriseContact', 'statut', 'dateEnvoi', 'dateRelance', 'moyenUtilise', 'dateEntretien', 'resultat', 'historiqueEchanges', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isValidId(data.eleveId) &&
-        isStr(data.ownerUid, 0, 128) &&
-        isStr(data.ownerEmail, 0, 200) &&
+        isOptStr(data, 'ownerUid', 128) &&
+        isOptStr(data, 'ownerEmail', 200) &&
         isStr(data.entrepriseNom, 1, 160) &&
         isStr(data.entrepriseCommune, 1, 120) &&
-        isStr(data.entrepriseContact, 0, 160) &&
+        isOptStr(data, 'entrepriseContact', 160) &&
         data.statut in ['À contacter', 'Candidature envoyée', 'Relance à faire', 'Entretien', 'Accord obtenu', 'Refus', 'Stage confirmé'] &&
-        isStr(data.dateEnvoi, 0, 20) &&
-        isStr(data.dateRelance, 0, 20) &&
+        isOptStr(data, 'dateEnvoi', 20) &&
+        isOptStr(data, 'dateRelance', 20) &&
         (!('moyenUtilise' in data) || data.moyenUtilise in ['Email', 'Téléphone', 'Sur place', 'Courrier']) &&
         isOptStr(data, 'dateEntretien', 20) &&
-        isStr(data.resultat, 0, 1000) &&
+        isOptStr(data, 'resultat', 1000) &&
         (!('historiqueEchanges' in data) || isMapList(data.historiqueEchanges, 50));
     }
 
     function isValidHistoriqueClasse(data) {
-      return data.keys().hasAll(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'ancienneClasseId', 'nouvelleClasseId', 'dateEffet', 'auteur', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'eleveId', 'ancienneClasseId', 'nouvelleClasseId', 'dateEffet', 'auteur', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'eleveId', 'ownerUid', 'ownerEmail', 'ancienneClasseId', 'nouvelleClasseId', 'dateEffet', 'auteur', 'commentaire', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isValidId(data.eleveId) &&
-        isStr(data.ownerUid, 0, 128) &&
-        isStr(data.ownerEmail, 0, 200) &&
+        isOptStr(data, 'ownerUid', 128) &&
+        isOptStr(data, 'ownerEmail', 200) &&
         isStr(data.ancienneClasseId, 1, 128) &&
         isStr(data.nouvelleClasseId, 1, 128) &&
         isStr(data.dateEffet, 1, 20) &&
@@ -257,8 +271,9 @@ service cloud.firestore {
     }
 
     function isValidJournal(data) {
-      return data.keys().hasAll(['id', 'utilisateurId', 'action', 'date', 'details', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'utilisateurId', 'action', 'date', 'details', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'utilisateurId', 'action', 'date', 'details', 'importBatchId', 'annule', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         isStr(data.utilisateurId, 1, 128) &&
         isStr(data.action, 1, 60) &&
@@ -269,8 +284,9 @@ service cloud.firestore {
     }
 
     function isValidParametre(data) {
-      return data.keys().hasAll(['id', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasAll(['id', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'importMapping', 'importSnapshots', 'createdAt', 'updatedAt']) &&
+        hasOptCreatedTimestamp(data) &&
         isValidId(data.id) &&
         (!('importMapping' in data) || data.importMapping is map) &&
         (!('importSnapshots' in data) || isMapList(data.importSnapshots, 50));
@@ -418,7 +434,7 @@ service cloud.firestore {
       allow update: if isActiveUser() && isValidId(eleveId) && isValidEleve(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
         isProfesseur() ||
         (isEleveRecordOwner(existing()) && incoming().classeId == existing().classeId && incoming().statut == existing().statut && incoming().diff(existing()).affectedKeys().hasOnly(['projetProfessionnel', 'updatedAt'])) ||
-        (isEleveRecordOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().id)) && incoming().ownerUid == request.auth.uid && incoming().utilisateurId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'utilisateurId', 'updatedAt']))
+        (isEleveRecordOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().id)) && incoming().ownerUid == request.auth.uid && incoming().utilisateurId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'utilisateurId', 'updatedAt']))
       );
 
       allow delete: if isValidId(eleveId) && isAdmin();
@@ -437,7 +453,7 @@ service cloud.firestore {
       allow update: if isActiveUser() && isValidId(documentId) && isValidDocument(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().eleveId == existing().eleveId && (
         isProfesseur() ||
         (existing().statut != 'Validé' && isEleveChildOwner(existing()) && incoming().statut == 'Déposé' && incoming().commentaire == existing().commentaire && incoming().diff(existing()).affectedKeys().hasOnly(['statut', 'version', 'nomFichier', 'fileKey', 'mimeType', 'taille', 'dateDepot', 'historiqueVersions', 'ownerUid', 'updatedAt'])) ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
 
       allow delete: if isValidId(documentId) && isAdmin();
@@ -454,7 +470,7 @@ service cloud.firestore {
 
       allow update: if isActiveUser() && isValidId(fileId) && isValidFichier(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
         isAdmin() ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
 
       allow delete: if isValidId(fileId) && isAdmin();
@@ -472,7 +488,7 @@ service cloud.firestore {
       allow update: if isActiveUser() && isValidId(demandeId) && isValidDemande(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && incoming().eleveId == existing().eleveId && (
         isProfesseur() ||
         (existing().statut != 'Stage confirmé' && isEleveChildOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['entrepriseNom', 'entrepriseCommune', 'entrepriseContact', 'statut', 'dateEnvoi', 'dateRelance', 'moyenUtilise', 'dateEntretien', 'resultat', 'historiqueEchanges', 'ownerUid', 'updatedAt'])) ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
 
       allow delete: if isValidId(demandeId) && (
@@ -489,7 +505,7 @@ service cloud.firestore {
       allow create: if isProfesseur() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasCreatedTimestamps(incoming()) && incoming().id == historiqueId && exists(/databases/$(database)/documents/eleves/$(incoming().eleveId));
       allow update: if isActiveUser() && isValidId(historiqueId) && isValidHistoriqueClasse(incoming()) && hasUpdatedTimestamps(incoming()) && incoming().id == existing().id && (
         isAdmin() ||
-        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
+        (isEleveChildOwner(existing()) && (('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) || (userDocExists() && 'eleveId' in myUserData() && myUserData().eleveId is string && myUserData().eleveId == existing().eleveId)) && incoming().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']))
       );
       allow delete: if isValidId(historiqueId) && isAdmin();
     }

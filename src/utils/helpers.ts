@@ -34,11 +34,63 @@ export function formatDateTimeFR(isoStr?: string): string {
   });
 }
 
+const FRENCH_WEEKDAYS = [
+  'dimanche',
+  'lundi',
+  'mardi',
+  'mercredi',
+  'jeudi',
+  'vendredi',
+  'samedi',
+] as const;
+
+export function parseIsoDateLocal(dateStr?: string): Date | null {
+  const clean = (dateStr ?? '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+  const [y, m, d] = clean.split('-').map(Number);
+  const parsed = new Date(y, m - 1, d);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getFullYear() !== y ||
+    parsed.getMonth() !== m - 1 ||
+    parsed.getDate() !== d
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+export function formatIsoDateLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getTodayIsoLocal(): string {
+  return formatIsoDateLocal(new Date());
+}
+
+export function addDaysIso(dateStr: string, days: number): string {
+  const parsed = parseIsoDateLocal(dateStr);
+  if (!parsed) return '';
+  parsed.setDate(parsed.getDate() + days);
+  return formatIsoDateLocal(parsed);
+}
+
+export function diffCalendarDays(fromDateStr: string, toDateStr: string): number {
+  const from = parseIsoDateLocal(fromDateStr);
+  const to = parseIsoDateLocal(toDateStr);
+  if (!from || !to) return 0;
+  return Math.round((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
+}
+
 export function daysBetween(fromDateStr: string, toDate: Date = new Date()): number {
   if (!fromDateStr) return 0;
-  const from = new Date(fromDateStr.slice(0, 10) + 'T00:00:00');
-  const to = new Date(toDate.toISOString().slice(0, 10) + 'T00:00:00');
-  return Math.round((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
+  const from = parseIsoDateLocal(fromDateStr);
+  if (!from) return 0;
+  const toLocal = new Date(toDate.getFullYear(), toDate.getMonth(), toDate.getDate());
+  return Math.round((toLocal.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export function isDemandeEnRetard10Jours(demande: DemandeStage): boolean {
@@ -47,6 +99,68 @@ export function isDemandeEnRetard10Jours(demande: DemandeStage): boolean {
   }
   if (!demande.dateEnvoi) return false;
   return daysBetween(demande.dateEnvoi, new Date()) >= 10;
+}
+
+export function formatDeadlineInfo(targetIsoDate: string): {
+  beforePhrase: string;
+  onPhrase: string;
+  badgeLabel: string;
+  diffDays: number;
+} {
+  const todayIso = getTodayIsoLocal();
+  const parsed = parseIsoDateLocal(targetIsoDate);
+  if (!parsed) {
+    return {
+      beforePhrase: 'dès que possible',
+      onPhrase: 'dès que possible',
+      badgeLabel: 'Dès que possible',
+      diffDays: 0,
+    };
+  }
+  const diff = diffCalendarDays(todayIso, targetIsoDate);
+  const weekday = FRENCH_WEEKDAYS[parsed.getDay()];
+  const shortDayMonth = `${targetIsoDate.slice(8, 10)}/${targetIsoDate.slice(5, 7)}`;
+  const fullFr = formatDateFR(targetIsoDate);
+
+  if (diff < 0) {
+    const overdue = Math.abs(diff);
+    return {
+      beforePhrase: 'dès aujourd’hui',
+      onPhrase: `prévu le ${fullFr}`,
+      badgeLabel: `En retard de ${overdue} j (prévu le ${fullFr})`,
+      diffDays: diff,
+    };
+  }
+  if (diff === 0) {
+    return {
+      beforePhrase: 'aujourd’hui',
+      onPhrase: `aujourd’hui (${shortDayMonth})`,
+      badgeLabel: `Date limite : aujourd’hui (${fullFr})`,
+      diffDays: diff,
+    };
+  }
+  if (diff === 1) {
+    return {
+      beforePhrase: `avant demain (${weekday})`,
+      onPhrase: `demain (${weekday} ${shortDayMonth})`,
+      badgeLabel: `Date limite : demain ${weekday} (${fullFr})`,
+      diffDays: diff,
+    };
+  }
+  if (diff <= 6) {
+    return {
+      beforePhrase: `avant ${weekday} (${shortDayMonth})`,
+      onPhrase: `${weekday} (${shortDayMonth})`,
+      badgeLabel: `Date limite : ${weekday} ${fullFr}`,
+      diffDays: diff,
+    };
+  }
+  return {
+    beforePhrase: `avant le ${fullFr}`,
+    onPhrase: `le ${fullFr}`,
+    badgeLabel: `Date limite : ${fullFr}`,
+    diffDays: diff,
+  };
 }
 
 export type StageDateSource = 'eleve' | 'groupe' | 'classe' | 'aucune';
@@ -173,7 +287,7 @@ export function formatReferentLabel(u: Utilisateur): string {
 export function daysUntilDate(dateStr?: string): number | null {
   const clean = (dateStr ?? '').trim().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
-  return daysBetween(new Date().toISOString().slice(0, 10), new Date(clean + 'T00:00:00'));
+  return daysBetween(getTodayIsoLocal(), new Date(clean + 'T00:00:00'));
 }
 
 export function isEleveStageProche21Jours(
@@ -205,14 +319,57 @@ export function getFeuTricoloreEleve(demandesEleve: DemandeStage[]): FeuTricolor
   return 'rouge';
 }
 
-export function getFeuLabel(feu: FeuTricolore): string {
+export interface FeuActionInfo {
+  feu: FeuTricolore;
+  label: string;
+}
+
+export function getFeuActionInfo(demandesEleve: DemandeStage[]): FeuActionInfo {
+  const feu = getFeuTricoloreEleve(demandesEleve);
+  if (feu === 'vert') {
+    return { feu: 'vert', label: 'Stage confirmé' };
+  }
+  if (demandesEleve.some((d) => d.statut === 'Accord obtenu')) {
+    return { feu: 'orange', label: 'Stage trouvé, à valider' };
+  }
+  if (demandesEleve.some((d) => d.statut === 'Entretien')) {
+    return { feu: 'orange', label: 'Entretien · À suivre' };
+  }
+  const todayIso = getTodayIsoLocal();
+  const needsFollowUp = demandesEleve.some(
+    (d) =>
+      d.statut === 'Relance à faire' ||
+      isDemandeEnRetard10Jours(d) ||
+      (d.statut === 'Candidature envoyée' &&
+        Boolean(d.dateRelance?.trim()) &&
+        diffCalendarDays(todayIso, d.dateRelance.trim()) <= 0)
+  );
+  if (needsFollowUp) {
+    return { feu: 'orange', label: 'À relancer' };
+  }
+  if (demandesEleve.some((d) => d.statut === 'Candidature envoyée')) {
+    return { feu: 'orange', label: 'En attente de réponse' };
+  }
+  if (demandesEleve.some((d) => d.statut === 'À contacter')) {
+    return { feu: 'orange', label: 'Piste à contacter' };
+  }
+  if (demandesEleve.length > 0) {
+    return { feu: 'orange', label: 'Refus · À remobiliser' };
+  }
+  return { feu: 'rouge', label: 'Aucune demande · À accompagner' };
+}
+
+export function getFeuLabel(feu: FeuTricolore, demandesEleve?: DemandeStage[]): string {
+  if (demandesEleve) {
+    return getFeuActionInfo(demandesEleve).label;
+  }
   switch (feu) {
     case 'vert':
       return 'Stage confirmé';
     case 'orange':
       return 'Candidatures en cours';
     case 'rouge':
-      return 'Aucune demande';
+      return 'Aucune demande · À accompagner';
   }
 }
 
@@ -225,6 +382,314 @@ export function getFeuBadgeClass(feu: FeuTricolore): string {
     case 'rouge':
       return 'bg-red-50 text-red-800 border-red-200';
   }
+}
+
+export interface StudentNextAction {
+  priority: 'urgent' | 'warning' | 'info' | 'success';
+  title: string;
+  deadlineLabel: string;
+  description: string;
+  ctaLabel: string;
+  targetTab: 'documents' | 'demandes';
+  secondaryActions: Array<{ title: string; deadlineLabel: string }>;
+}
+
+export function getNextStudentAction(
+  demandesEleve: DemandeStage[],
+  docsEleve: DocumentRecherche[],
+  effectiveStageDate?: string
+): StudentNextAction {
+  const todayIso = getTodayIsoLocal();
+  const docCv = docsEleve.find((d) => d.type === 'CV');
+  const docLm = docsEleve.find((d) => d.type === 'Lettre de motivation');
+  const docRep = docsEleve.find((d) => d.type === 'Document réponse');
+
+  const docsACorriger = [docCv, docLm, docRep].filter(
+    (d): d is DocumentRecherche => Boolean(d && d.statut === 'À corriger')
+  );
+
+  const confirmed = demandesEleve.find((d) => d.statut === 'Stage confirmé');
+  if (confirmed) {
+    if (docRep?.statut === 'À corriger') {
+      return {
+        priority: 'urgent',
+        title: 'Corriger et redéposer votre Document réponse',
+        deadlineLabel: effectiveStageDate
+          ? `Avant le début du stage (${formatDateFR(effectiveStageDate)})`
+          : 'Dès que possible',
+        description: docRep.commentaire
+          ? `Retour du professeur : « ${docRep.commentaire} »`
+          : 'Votre professeur a demandé une correction sur votre document réponse.',
+        ctaLabel: 'Corriger le document',
+        targetTab: 'documents',
+        secondaryActions: [],
+      };
+    }
+    if (!docRep || docRep.statut === 'À produire') {
+      return {
+        priority: 'warning',
+        title: 'Déposer votre Document réponse complété',
+        deadlineLabel: effectiveStageDate
+          ? `Avant le ${formatDateFR(effectiveStageDate)}`
+          : 'Dès que possible',
+        description: `Votre stage chez ${confirmed.entrepriseNom} est confirmé. Déposez le document réponse pour finaliser votre dossier.`,
+        ctaLabel: 'Déposer le document',
+        targetTab: 'documents',
+        secondaryActions: [],
+      };
+    }
+    return {
+      priority: 'success',
+      title: `Stage confirmé chez ${confirmed.entrepriseNom}`,
+      deadlineLabel: effectiveStageDate
+        ? `Début du stage : ${formatDateFR(effectiveStageDate)}`
+        : 'Dossier complet',
+      description: 'Toutes vos démarches sont validées. Préparez votre arrivée en entreprise.',
+      ctaLabel: 'Voir la demande',
+      targetTab: 'demandes',
+      secondaryActions: [],
+    };
+  }
+
+  // Collecte des actions secondaires possibles (documents à corriger ou manquants)
+  const extraActions: Array<{ title: string; deadlineLabel: string }> = [];
+  docsACorriger.forEach((doc) => {
+    extraActions.push({
+      title: `Corriger votre ${doc.type}`,
+      deadlineLabel: 'À faire dès que possible',
+    });
+  });
+  if (!docCv || docCv.statut === 'À produire') {
+    extraActions.push({ title: 'Déposer votre CV', deadlineLabel: 'Avant les envois' });
+  }
+  if (!docLm || docLm.statut === 'À produire') {
+    extraActions.push({ title: 'Déposer votre Lettre de motivation', deadlineLabel: 'Avant les envois' });
+  }
+
+  const accord = demandesEleve.find((d) => d.statut === 'Accord obtenu');
+  if (accord) {
+    const needsDocRep = !docRep || docRep.statut === 'À produire' || docRep.statut === 'À corriger';
+    const stageDeadline = effectiveStageDate ? formatDeadlineInfo(effectiveStageDate) : null;
+    return {
+      priority: 'warning',
+      title: `Faire confirmer votre stage chez ${accord.entrepriseNom}`,
+      deadlineLabel: stageDeadline
+        ? `Avant le début du stage (${formatDateFR(effectiveStageDate)})`
+        : 'Dès que possible',
+      description: needsDocRep
+        ? 'Accord obtenu ! Déposez votre Document réponse et prévenez votre professeur référent pour valider définitivement le stage.'
+        : 'Accord obtenu ! Contactez votre professeur référent pour passer cette demande en « Stage confirmé ».',
+      ctaLabel: needsDocRep ? 'Déposer le Document réponse' : 'Voir la demande',
+      targetTab: needsDocRep ? 'documents' : 'demandes',
+      secondaryActions: extraActions.slice(0, 2),
+    };
+  }
+
+  const entretiens = demandesEleve
+    .filter((d) => d.statut === 'Entretien')
+    .sort((a, b) => (a.dateEntretien || '9999-12-31').localeCompare(b.dateEntretien || '9999-12-31'));
+  if (entretiens.length > 0) {
+    const ent = entretiens[0];
+    if (ent.dateEntretien) {
+      const info = formatDeadlineInfo(ent.dateEntretien);
+      if (info.diffDays < 0) {
+        return {
+          priority: 'urgent',
+          title: `Mettre à jour le résultat de l’entretien chez ${ent.entrepriseNom}`,
+          deadlineLabel: `Entretien passé le ${formatDateFR(ent.dateEntretien)}`,
+          description: 'Indiquez si l’entreprise vous a donné son accord ou si vous devez la relancer.',
+          ctaLabel: 'Mettre à jour la demande',
+          targetTab: 'demandes',
+          secondaryActions: extraActions.slice(0, 2),
+        };
+      }
+      return {
+        priority: info.diffDays <= 2 ? 'urgent' : 'warning',
+        title: `Préparer votre entretien avec ${ent.entrepriseNom} (${info.onPhrase})`,
+        deadlineLabel: info.badgeLabel,
+        description: `Pensez à consulter la fiche technique « Entretien » et à apporter votre CV, lettre de motivation et document réponse.`,
+        ctaLabel: 'Voir la demande',
+        targetTab: 'demandes',
+        secondaryActions: extraActions.slice(0, 2),
+      };
+    }
+    return {
+      priority: 'warning',
+      title: `Renseigner la date de votre entretien avec ${ent.entrepriseNom}`,
+      deadlineLabel: 'Dès confirmation du rendez-vous',
+      description: 'Ajoutez la date prévue sur votre demande pour suivre le compte à rebours.',
+      ctaLabel: 'Modifier la demande',
+      targetTab: 'demandes',
+      secondaryActions: extraActions.slice(0, 2),
+    };
+  }
+
+  // Relances (Relance à faire ou Candidature envoyée)
+  const relanceCandidates = demandesEleve
+    .filter((d) => d.statut === 'Relance à faire' || d.statut === 'Candidature envoyée')
+    .map((d) => {
+      const targetDate =
+        d.dateRelance?.trim() || (d.dateEnvoi?.trim() ? addDaysIso(d.dateEnvoi.trim(), 10) : '');
+      return { dem: d, targetDate };
+    })
+    .sort((a, b) => (a.targetDate || '9999-12-31').localeCompare(b.targetDate || '9999-12-31'));
+
+  const urgentRelance = relanceCandidates.find(
+    (c) =>
+      c.dem.statut === 'Relance à faire' ||
+      isDemandeEnRetard10Jours(c.dem) ||
+      (c.targetDate && diffCalendarDays(todayIso, c.targetDate) <= 1)
+  );
+
+  if (urgentRelance) {
+    const { dem, targetDate } = urgentRelance;
+    if (targetDate) {
+      const info = formatDeadlineInfo(targetDate);
+      return {
+        priority: 'urgent',
+        title: `Relancer ${dem.entrepriseNom} ${info.beforePhrase}`,
+        deadlineLabel: info.badgeLabel,
+        description: dem.dateEnvoi
+          ? `Candidature envoyée le ${formatDateFR(dem.dateEnvoi)}${dem.moyenUtilise ? ` (${dem.moyenUtilise})` : ''}. Sans retour, téléphonez ou renvoyez un message.`
+          : 'Pensez à contacter l’entreprise pour connaître l’avancement de votre candidature.',
+        ctaLabel: 'Mettre à jour la demande',
+        targetTab: 'demandes',
+        secondaryActions: extraActions.slice(0, 2),
+      };
+    }
+    return {
+      priority: 'urgent',
+      title: `Relancer ${dem.entrepriseNom}`,
+      deadlineLabel: 'Dès que possible',
+      description: 'Cette candidature est marquée « Relance à faire ». Contactez l’entreprise rapidement.',
+      ctaLabel: 'Voir la demande',
+      targetTab: 'demandes',
+      secondaryActions: extraActions.slice(0, 2),
+    };
+  }
+
+  // Document à corriger (prioritaire devant les relances lointaines)
+  if (docsACorriger.length > 0) {
+    const doc = docsACorriger[0];
+    return {
+      priority: 'urgent',
+      title: `Corriger et redéposer votre ${doc.type}`,
+      deadlineLabel: effectiveStageDate
+        ? `Au plus tôt (début de stage le ${formatDateFR(effectiveStageDate)})`
+        : 'Dès que possible',
+      description: doc.commentaire
+        ? `Retour du professeur : « ${doc.commentaire} »`
+        : 'Votre professeur a demandé des modifications avant de valider ce document.',
+      ctaLabel: 'Corriger le document',
+      targetTab: 'documents',
+      secondaryActions: extraActions.filter((a) => !a.title.includes(doc.type)).slice(0, 2),
+    };
+  }
+
+  // Relance à venir (pas encore urgente)
+  if (relanceCandidates.length > 0) {
+    const { dem, targetDate } = relanceCandidates[0];
+    if (targetDate) {
+      const info = formatDeadlineInfo(targetDate);
+      return {
+        priority: info.diffDays <= 4 ? 'warning' : 'info',
+        title: `Relancer ${dem.entrepriseNom} ${info.beforePhrase}`,
+        deadlineLabel: info.badgeLabel,
+        description: dem.dateEnvoi
+          ? `Candidature envoyée le ${formatDateFR(dem.dateEnvoi)}${dem.moyenUtilise ? ` (${dem.moyenUtilise})` : ''}. Préparez votre appel ou mail de relance si vous n’avez pas de réponse d’ici là.`
+          : 'Planifiez votre relance auprès de l’entreprise.',
+        ctaLabel: 'Voir mes demandes',
+        targetTab: 'demandes',
+        secondaryActions: extraActions.slice(0, 2),
+      };
+    }
+  }
+
+  // Piste identifiée « À contacter »
+  const aContacter = demandesEleve
+    .filter((d) => d.statut === 'À contacter')
+    .sort((a, b) => (a.dateRelance || '9999-12-31').localeCompare(b.dateRelance || '9999-12-31'));
+  if (aContacter.length > 0) {
+    const target = aContacter[0];
+    const targetDate = target.dateRelance?.trim() || '';
+    if (targetDate) {
+      const info = formatDeadlineInfo(targetDate);
+      return {
+        priority: info.diffDays <= 2 ? 'urgent' : 'warning',
+        title: `Contacter ${target.entrepriseNom} ${info.beforePhrase}`,
+        deadlineLabel: info.badgeLabel,
+        description: `Piste enregistrée à ${target.entrepriseCommune}. Envoyez votre CV et lettre de motivation puis passez le statut à « Candidature envoyée ».`,
+        ctaLabel: 'Mettre à jour la demande',
+        targetTab: 'demandes',
+        secondaryActions: extraActions.slice(0, 2),
+      };
+    }
+    return {
+      priority: 'warning',
+      title: `Contacter ${target.entrepriseNom} (${target.entrepriseCommune})`,
+      deadlineLabel: effectiveStageDate
+        ? `Avant le début du stage (${formatDateFR(effectiveStageDate)})`
+        : 'Cette semaine',
+      description: 'Envoyez votre candidature à cette entreprise et mettez à jour la date d’envoi.',
+      ctaLabel: 'Mettre à jour la demande',
+      targetTab: 'demandes',
+      secondaryActions: extraActions.slice(0, 2),
+    };
+  }
+
+  // Aucune candidature active : documents à déposer d'abord ou première candidature
+  const missingDocs: string[] = [];
+  if (!docCv || docCv.statut === 'À produire') missingDocs.push('CV');
+  if (!docLm || docLm.statut === 'À produire') missingDocs.push('Lettre de motivation');
+
+  const recommendedLimitDate = (() => {
+    if (!effectiveStageDate) return '';
+    const daysLeft = daysUntilDate(effectiveStageDate);
+    if (daysLeft === null) return '';
+    if (daysLeft > 21) return addDaysIso(effectiveStageDate, -21);
+    return effectiveStageDate;
+  })();
+
+  if (missingDocs.length > 0) {
+    const targetIso = recommendedLimitDate || addDaysIso(todayIso, 4);
+    const info = formatDeadlineInfo(targetIso);
+    return {
+      priority: 'warning',
+      title: `Déposer votre ${missingDocs.join(' et votre ')} ${info.beforePhrase}`,
+      deadlineLabel: recommendedLimitDate
+        ? `Objectif : ${formatDateFR(recommendedLimitDate)} (stage le ${formatDateFR(effectiveStageDate)})`
+        : info.badgeLabel,
+      description: 'Déposez vos documents sur la plateforme pour qu’ils soient validés avant vos premiers envois.',
+      ctaLabel: 'Déposer mes documents',
+      targetTab: 'documents',
+      secondaryActions: [
+        {
+          title: 'Enregistrer une première demande de stage',
+          deadlineLabel: 'Dès validation des documents',
+        },
+      ],
+    };
+  }
+
+  const targetDemIso = recommendedLimitDate || addDaysIso(todayIso, 5);
+  const demInfo = formatDeadlineInfo(targetDemIso);
+  return {
+    priority: 'urgent',
+    title:
+      demandesEleve.length === 0
+        ? `Envoyer votre première candidature ${demInfo.beforePhrase}`
+        : `Relancer vos recherches : envoyer de nouvelles candidatures ${demInfo.beforePhrase}`,
+    deadlineLabel: effectiveStageDate
+      ? `Début du stage : ${formatDateFR(effectiveStageDate)}`
+      : demInfo.badgeLabel,
+    description:
+      demandesEleve.length === 0
+        ? 'Votre dossier documentaire est en cours. Prospectez des entreprises et enregistrez chaque démarche dans « Demandes de stage ».'
+        : 'Vos précédentes pistes ont abouti à un refus. Identifiez de nouvelles entreprises et enregistrez vos candidatures.',
+    ctaLabel: 'Ajouter une demande',
+    targetTab: 'demandes',
+    secondaryActions: [],
+  };
 }
 
 export function getDocumentStatusClass(statut: StatutDocument): string {
@@ -337,7 +802,7 @@ export function buildElevesExportRows(
       prenom: u?.prenom ?? '',
       classe: c?.nom ?? '—',
       groupes: grps || '—',
-      statutRecherche: getFeuLabel(feu),
+      statutRecherche: getFeuLabel(feu, dems),
       nbDemandes: dems.length,
       cvStatut: cv?.statut ?? 'À produire',
       lmStatut: lm?.statut ?? 'À produire',

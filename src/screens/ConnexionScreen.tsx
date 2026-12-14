@@ -56,7 +56,7 @@ export const ConnexionScreen: React.FC = () => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      notify('Veuillez saisir votre adresse email complète (login).', 'error');
+      notify('Veuillez saisir votre adresse e-mail complète.', 'error');
       return;
     }
     if (!password) {
@@ -210,6 +210,28 @@ export const ConnexionScreen: React.FC = () => {
             </div>
           )}
 
+          {/* Précision sur les comptes préinscrits et la création de compte */}
+          {!pendingInvite && (
+            <div className="rounded-xl border border-[#192F59]/15 bg-[#F8FAFC] p-4 text-xs text-slate-700 space-y-2">
+              <p className="font-semibold text-[#192F59]">
+                Première connexion : qui est déjà préinscrit ?
+              </p>
+              <ul className="space-y-1.5 list-disc pl-4 leading-relaxed">
+                <li>
+                  <span className="font-semibold text-slate-900">Déjà préinscrits</span> (élèves avec e-mail saisi ou importé depuis Pronote, professeurs et coordinateurs ajoutés par l’établissement) : votre profil et vos droits sont déjà prêts.
+                  <span className="block text-slate-600 mt-0.5">
+                    • Avec une adresse <span className="font-medium">Google / Gmail</span> : cliquez directement sur <span className="font-medium">« Continuer avec Google »</span> (aucun mot de passe à créer).
+                    <br />
+                    • Sans compte Google : cliquez une première fois sur <span className="font-medium">« Créer un compte »</span> (ou sur le lien reçu par e-mail) avec cette même adresse e-mail pour choisir votre mot de passe.
+                  </span>
+                </li>
+                <li>
+                  <span className="font-semibold text-slate-900">Non encore préinscrits</span> : créez votre compte dans <span className="font-medium">« Créer un compte »</span> (ou via Google), puis demandez à votre professeur référent ou au coordinateur de rattacher votre adresse e-mail pour activer votre accès.
+                </li>
+              </ul>
+            </div>
+          )}
+
           {/* Onglets Connexion / Création de compte / Mot de passe oublié */}
           <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-full sm:w-fit">
             <button
@@ -219,7 +241,7 @@ export const ConnexionScreen: React.FC = () => {
                 tab === 'login' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Connexion (login / mot de passe)
+              Se connecter
             </button>
             <button
               type="button"
@@ -242,13 +264,13 @@ export const ConnexionScreen: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-start">
-            {/* Formulaire Email / Mot de passe */}
+            {/* Formulaire Adresse e-mail / Mot de passe */}
             <div className="md:col-span-3">
               {tab === 'login' && (
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Login (adresse email) *
+                      Adresse e-mail *
                     </label>
                     <div className="relative">
                       <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -337,7 +359,7 @@ export const ConnexionScreen: React.FC = () => {
 
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Adresse email (login) *
+                      Adresse e-mail *
                     </label>
                     <input
                       type="email"
@@ -410,7 +432,7 @@ export const ConnexionScreen: React.FC = () => {
                   </p>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Adresse email *
+                      Adresse e-mail *
                     </label>
                     <input
                       type="email"
@@ -436,7 +458,7 @@ export const ConnexionScreen: React.FC = () => {
             {/* Connexion Google en alternative */}
             <div className="md:col-span-2 md:border-l md:border-slate-100 md:pl-6 flex flex-col justify-between space-y-4">
               <div className="rounded-xl bg-[#EEF3FA] border border-[#192F59]/15 p-4 text-xs text-slate-700 leading-relaxed">
-                Vous pouvez également vous connecter en un clic avec votre compte Google (recommandé pour les utilisateurs déjà pré-inscrits avec une adresse Gmail/Google).
+                Connexion en un clic avec votre compte Google (aucun mot de passe à créer si votre adresse Gmail/Google est déjà préinscrite).
               </div>
 
               <button

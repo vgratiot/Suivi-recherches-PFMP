@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ConfirmDeleteConfig, ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { InviteLinkModal, InviteTarget } from '../components/InviteLinkModal';
+import { NextActionBanner } from '../components/NextActionBanner';
 import {
   DemandeStatusBadge,
   DocumentStatusBadge,
@@ -40,6 +41,7 @@ import {
   getEffectiveStageDateInfo,
   getEligibleReferents,
   getFeuTricoloreEleve,
+  getNextStudentAction,
   isDemandeEnRetard10Jours,
 } from '../utils/helpers';
 
@@ -171,6 +173,10 @@ export const FicheEleveScreen: React.FC = () => {
   const displayedEmail = eleve.ownerEmail || user.email || '';
   const stageInfo = getEffectiveStageDateInfo(eleve, classe, state.groupes);
   const stageDaysLeft = daysUntilDate(stageInfo.date);
+  const nextStudentAction =
+    currentUser.role === 'eleve'
+      ? getNextStudentAction(demandesEleve, docsEleve, stageInfo.date)
+      : null;
 
   const hasInheritedReferent = Boolean(
     groupes.some((g) => Boolean(g.professeurReferentId?.trim())) || classe?.professeurReferentId?.trim()
@@ -506,7 +512,7 @@ export const FicheEleveScreen: React.FC = () => {
               <h1 className="text-2xl font-bold text-[#192F59]">
                 {user.prenom} {user.nom}
               </h1>
-              <FeuTricoloreBadge feu={feu} />
+              <FeuTricoloreBadge feu={feu} demandes={demandesEleve} />
               {eleve.statut === 'archive' && (
                 <span className="rounded-md bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">
                   Dossier archivé
@@ -602,6 +608,19 @@ export const FicheEleveScreen: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Prochaine action et date limite mise en avant pour l'élève */}
+      {nextStudentAction && (
+        <NextActionBanner
+          action={nextStudentAction}
+          onActionClick={(targetTab) => {
+            setActiveTab(targetTab);
+            if (targetTab === 'demandes' && demandesEleve.length === 0) {
+              openNewDemandeModal();
+            }
+          }}
+        />
+      )}
 
       {/* Informations administratives & projet professionnel */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 grid grid-cols-1 md:grid-cols-3 gap-6">

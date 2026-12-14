@@ -706,7 +706,9 @@ class FirestoreDataService {
     }
 
     // Cas particulier : l'élève modifie uniquement son propre projet professionnel
-    const currentUser = this.lastState.utilisateurs.find((u) => u.id === actorUserId);
+    const currentUser =
+      this.lastState.utilisateurs.find((u) => u.id === actorUserId) ??
+      (await fsGetDoc<Utilisateur>('utilisateurs', actorUserId).catch(() => null));
     if (currentUser?.role === 'eleve') {
       await fsUpdateDoc('eleves', eleveId, {
         projetProfessionnel: clip(patch.projetProfessionnel ?? eleve.projetProfessionnel, 300),

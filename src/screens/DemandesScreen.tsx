@@ -1,10 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Building2, Clock, MapPin, Plus, Search, User, X } from 'lucide-react';
+import { NextActionBanner } from '../components/NextActionBanner';
 import { DemandeStatusBadge } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
 import { DemandeStage, MoyenContact, StatutDemande } from '../types';
-import { daysBetween, formatDateFR, isDemandeEnRetard10Jours } from '../utils/helpers';
+import {
+  daysBetween,
+  formatDateFR,
+  getEffectiveStageDate,
+  getNextStudentAction,
+  isDemandeEnRetard10Jours,
+} from '../utils/helpers';
 
 const STATUTS: StatutDemande[] = [
   'À contacter',
@@ -24,6 +31,7 @@ export const DemandesScreen: React.FC = () => {
     currentEleve,
     accessibleClasses,
     accessibleEleves,
+    accessibleDocuments,
     accessibleDemandes,
     navigate,
     notify,
@@ -49,6 +57,13 @@ export const DemandesScreen: React.FC = () => {
   const [resultat, setResultat] = useState('');
 
   const isStaff = currentUser?.role !== 'eleve';
+
+  const studentNextAction = useMemo(() => {
+    if (isStaff || !currentEleve) return null;
+    const cls = accessibleClasses.find((c) => c.id === currentEleve.classeId);
+    const effectiveStage = getEffectiveStageDate(currentEleve, cls, state.groupes);
+    return getNextStudentAction(accessibleDemandes, accessibleDocuments, effectiveStage);
+  }, [isStaff, currentEleve, accessibleClasses, state.groupes, accessibleDemandes, accessibleDocuments]);
 
   const filteredDemandes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -201,6 +216,19 @@ export const DemandesScreen: React.FC = () => {
           <span>Nouvelle demande</span>
         </button>
       </div>
+
+      {studentNextAction && (
+        <NextActionBanner
+          action={studentNextAction}
+          onActionClick={(targetTab) => {
+            if (targetTab === 'documents') {
+              navigate('documents');
+            } else if (accessibleDemandes.length === 0) {
+              handleOpenNew();
+            }
+          }}
+        />
+      )}
 
       {/* Filtres */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">

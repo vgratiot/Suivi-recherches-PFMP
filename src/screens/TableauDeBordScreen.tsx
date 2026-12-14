@@ -277,15 +277,15 @@ export const TableauDeBordScreen: React.FC = () => {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden="true" />
-              Stage confirmé
+              Vert : Stage confirmé
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden="true" />
-              Candidatures en cours
+              Orange : À relancer / Entretien / Stage trouvé, à valider
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-red-600" aria-hidden="true" />
-              Aucune demande
+              Rouge : Aucune demande · À accompagner
             </span>
           </div>
         </div>
@@ -617,7 +617,7 @@ export const TableauDeBordScreen: React.FC = () => {
                                   <span className="font-medium text-sm text-slate-900">
                                     {u?.nom} {u?.prenom}
                                   </span>
-                                  <FeuTricoloreBadge feu={feu} compact />
+                                  <FeuTricoloreBadge feu={feu} demandes={dems} />
                                 </div>
                                 <p className="text-xs text-slate-600 tabular-nums">
                                   {dems.length} demande(s) · CV : {cv?.statut ?? 'À produire'} · Lettre :{' '}
@@ -642,7 +642,7 @@ export const TableauDeBordScreen: React.FC = () => {
                           <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
                             <tr>
                               <th className="px-4 py-2.5">Élève</th>
-                              <th className="px-4 py-2.5">Feu tricolore</th>
+                              <th className="px-4 py-2.5">Statut &amp; action à mener</th>
                               <th className="px-4 py-2.5 text-right">Demandes</th>
                               <th className="px-4 py-2.5">CV</th>
                               <th className="px-4 py-2.5">Lettre</th>
@@ -664,7 +664,7 @@ export const TableauDeBordScreen: React.FC = () => {
                                     {u?.nom} {u?.prenom}
                                   </td>
                                   <td className="px-4 py-2.5">
-                                    <FeuTricoloreBadge feu={feu} compact />
+                                    <FeuTricoloreBadge feu={feu} demandes={dems} />
                                   </td>
                                   <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">
                                     {dems.length}

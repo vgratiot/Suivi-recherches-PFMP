@@ -1217,7 +1217,7 @@ export const AdministrationScreen: React.FC = () => {
                 onChange={(e) => setUsrMode(e.target.value as ModeAuthentification)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
               >
-                <option value="local">Login &amp; mot de passe</option>
+                <option value="local">Adresse e-mail &amp; mot de passe</option>
                 <option value="google">Connexion Google</option>
                 <option value="ENT">Mode ENT</option>
               </select>
