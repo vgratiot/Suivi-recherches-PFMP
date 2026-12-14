@@ -213,7 +213,13 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                 </p>
               </div>
 
-              <div className="rounded-lg border border-[#192F59]/15 bg-[#EEF3FA] p-3 text-xs text-slate-700 space-y-2">
+              <div
+                className={`rounded-lg border p-3 text-xs space-y-2 ${
+                  /^https:\/\/ais-pre-/i.test(normalizedBaseUrl)
+                    ? 'border-amber-300 bg-amber-50 text-amber-950'
+                    : 'border-[#192F59]/15 bg-[#EEF3FA] text-slate-700'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#192F59]">
                     <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -227,17 +233,36 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                     {showBaseUrlEdit ? 'Fermer' : 'Modifier l’URL'}
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Pour éviter une erreur <strong>403</strong> aux élèves, le lien pointe vers l’adresse de partage publique (et non l’URL privée de prévisualisation <code className="font-mono">ais-dev-</code>). Vérifiez que l’application est bien partagée/publiée (bouton <strong>Share</strong> / déploiement) et que ce domaine est autorisé dans Firebase Authentication.
+                <p className="font-mono text-[11px] break-all rounded bg-white/80 px-2 py-1 border border-slate-200/80 text-slate-800">
+                  {normalizedBaseUrl}
                 </p>
+                {/^https:\/\/ais-pre-/i.test(normalizedBaseUrl) ? (
+                  <div className="text-[11px] text-amber-900 leading-relaxed space-y-1">
+                    <p>
+                      <strong>Attention :</strong> l’adresse <code className="font-mono">ais-pre-…</code> renvoie une erreur{' '}
+                      <strong>404 (Page not found)</strong> tant que l’application n’est pas déployée sur Cloud Run.
+                    </p>
+                    <p>
+                      Pour que le lien fonctionne chez les élèves : déployez d’abord l’application (bouton{' '}
+                      <strong>Deploy</strong> en haut à droite d’AI Studio), puis ouvrez l’application depuis cette URL
+                      déployée ou collez-la via <strong>« Modifier l’URL »</strong> (et ajoutez ce domaine dans Firebase
+                      Authentication → Domaines autorisés).
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Assurez-vous que ce domaine est bien accessible publiquement et autorisé dans la console Firebase
+                    (Authentication → Paramètres → Domaines autorisés).
+                  </p>
+                )}
                 {showBaseUrlEdit && (
                   <div className="pt-1 space-y-2">
                     <input
                       type="url"
                       value={baseUrlInput}
                       onChange={(e) => setBaseUrlInput(e.target.value)}
-                      placeholder="https://..."
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                      placeholder="https://votre-app-deployee.run.app"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800"
                     />
                     <div className="flex flex-wrap gap-2">
                       <button
