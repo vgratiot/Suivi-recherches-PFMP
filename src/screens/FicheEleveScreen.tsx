@@ -30,7 +30,7 @@ import {
 } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
-import { MoyenContact, StatutDemande, TypeDocument } from '../types';
+import { DemandeStage, MoyenContact, StatutDemande, TypeDocument } from '../types';
 import {
   daysUntilDate,
   formatBytes,
@@ -95,14 +95,16 @@ export const FicheEleveScreen: React.FC = () => {
   const [reviewDocId, setReviewDocId] = useState<string | null>(null);
   const [reviewComment, setReviewComment] = useState('');
 
-  // Nouvelle demande de stage
+  // Création / modification demande de stage
   const [showNewDemande, setShowNewDemande] = useState(false);
+  const [editingDemandeId, setEditingDemandeId] = useState<string | null>(null);
   const [demEntrepriseNom, setDemEntrepriseNom] = useState('');
   const [demEntrepriseCommune, setDemEntrepriseCommune] = useState('');
   const [demEntrepriseContact, setDemEntrepriseContact] = useState('');
   const [demStatut, setDemStatut] = useState<StatutDemande>('Candidature envoyée');
   const [demDateEnvoi, setDemDateEnvoi] = useState(new Date().toISOString().slice(0, 10));
   const [demDateRelance, setDemDateRelance] = useState('');
+  const [demDateEntretien, setDemDateEntretien] = useState('');
   const [demMoyen, setDemMoyen] = useState<MoyenContact>('Email');
   const [demResultat, setDemResultat] = useState('');
 
@@ -345,7 +347,35 @@ export const FicheEleveScreen: React.FC = () => {
     }
   };
 
-  const handleCreateDemande = async (e: React.FormEvent) => {
+  const openNewDemandeModal = () => {
+    setEditingDemandeId(null);
+    setDemEntrepriseNom('');
+    setDemEntrepriseCommune('');
+    setDemEntrepriseContact('');
+    setDemStatut('Candidature envoyée');
+    setDemDateEnvoi(new Date().toISOString().slice(0, 10));
+    setDemDateRelance('');
+    setDemDateEntretien('');
+    setDemMoyen('Email');
+    setDemResultat('');
+    setShowNewDemande(true);
+  };
+
+  const openEditDemandeModal = (dem: DemandeStage) => {
+    setEditingDemandeId(dem.id);
+    setDemEntrepriseNom(dem.entrepriseNom);
+    setDemEntrepriseCommune(dem.entrepriseCommune);
+    setDemEntrepriseContact(dem.entrepriseContact ?? '');
+    setDemStatut(dem.statut);
+    setDemDateEnvoi(dem.dateEnvoi ?? '');
+    setDemDateRelance(dem.dateRelance ?? '');
+    setDemDateEntretien(dem.dateEntretien ?? '');
+    setDemMoyen(dem.moyenUtilise ?? 'Email');
+    setDemResultat(dem.resultat ?? '');
+    setShowNewDemande(true);
+  };
+
+  const handleSaveDemande = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!demEntrepriseNom.trim() || !demEntrepriseCommune.trim()) {
       notify('Veuillez saisir le nom de l’entreprise et la commune.', 'error');
@@ -353,36 +383,60 @@ export const FicheEleveScreen: React.FC = () => {
     }
     setBusyAction(true);
     try {
-      await dataService.createDemande(
-        {
-          eleveId: eleve.id,
-          entrepriseNom: demEntrepriseNom.trim(),
-          entrepriseCommune: demEntrepriseCommune.trim(),
-          entrepriseContact: demEntrepriseContact.trim(),
-          statut: demStatut,
-          dateEnvoi: demStatut === 'À contacter' ? '' : demDateEnvoi,
-          dateRelance: demDateRelance,
-          moyenUtilise: demMoyen,
-          resultat: demResultat,
-          historiqueEchanges: [
-            {
-              id: crypto.randomUUID(),
-              date: new Date().toISOString().slice(0, 10),
-              note: `Création de la demande (${demStatut}).`,
-            },
-          ],
-        },
-        currentUser.id
-      );
-      await refreshState();
-      setShowNewDemande(false);
-      setDemEntrepriseNom('');
-      setDemEntrepriseCommune('');
-      setDemEntrepriseContact('');
-      setDemResultat('');
-      notify('Demande de stage enregistrée.', 'success');
+      if (editingDemandeId) {
+        await dataService.updateDemande(
+          editingDemandeId,
+          {
+            entrepriseNom: demEntrepriseNom.trim(),
+            entrepriseCommune: demEntrepriseCommune.trim(),
+            entrepriseContact: demEntrepriseContact.trim(),
+            statut: demStatut,
+            dateEnvoi: demDateEnvoi,
+            dateRelance: demDateRelance,
+            dateEntretien: demDateEntretien,
+            moyenUtilise: demMoyen,
+            resultat: demResultat,
+          },
+          currentUser.id
+        );
+        await refreshState();
+        setShowNewDemande(false);
+        setEditingDemandeId(null);
+        notify('Demande de stage mise à jour.', 'success');
+      } else {
+        await dataService.createDemande(
+          {
+            eleveId: eleve.id,
+            entrepriseNom: demEntrepriseNom.trim(),
+            entrepriseCommune: demEntrepriseCommune.trim(),
+            entrepriseContact: demEntrepriseContact.trim(),
+            statut: demStatut,
+            dateEnvoi: demStatut === 'À contacter' ? '' : demDateEnvoi,
+            dateRelance: demDateRelance,
+            dateEntretien: demDateEntretien || undefined,
+            moyenUtilise: demMoyen,
+            resultat: demResultat,
+            historiqueEchanges: [
+              {
+                id: crypto.randomUUID(),
+                date: new Date().toISOString().slice(0, 10),
+                note: `Création de la demande (${demStatut}).`,
+              },
+            ],
+          },
+          currentUser.id
+        );
+        await refreshState();
+        setShowNewDemande(false);
+        setDemEntrepriseNom('');
+        setDemEntrepriseCommune('');
+        setDemEntrepriseContact('');
+        setDemDateEntretien('');
+        setDemResultat('');
+        notify('Demande de stage enregistrée.', 'success');
+      }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Erreur lors de l’ajout de la demande.', 'error');
+      notify(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement de la demande.', 'error');
     } finally {
       setBusyAction(false);
     }
@@ -539,7 +593,7 @@ export const FicheEleveScreen: React.FC = () => {
             type="button"
             onClick={() => {
               setActiveTab('demandes');
-              setShowNewDemande(true);
+              openNewDemandeModal();
             }}
             className="inline-flex items-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white hover:bg-[#162A50] whitespace-nowrap"
           >
@@ -1020,7 +1074,7 @@ export const FicheEleveScreen: React.FC = () => {
               </p>
               <button
                 type="button"
-                onClick={() => setShowNewDemande(true)}
+                onClick={openNewDemandeModal}
                 className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#192F59] px-4 py-2 text-sm font-medium text-white"
               >
                 <Plus className="h-4 w-4" />
@@ -1077,8 +1131,13 @@ export const FicheEleveScreen: React.FC = () => {
                           <span>{formatDateFR(dem.dateEnvoi)} ({dem.moyenUtilise ?? '—'})</span>
                         </div>
                         <div>
-                          <span className="text-slate-400 block">Relance prévue</span>
+                          <span className="text-slate-400 block">Relance / Entretien</span>
                           <span>{formatDateFR(dem.dateRelance)}</span>
+                          {dem.dateEntretien && (
+                            <span className="block text-indigo-700 font-medium">
+                              Entretien : {formatDateFR(dem.dateEntretien)}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -1094,13 +1153,13 @@ export const FicheEleveScreen: React.FC = () => {
                         </p>
                       )}
 
-                      <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <select
                           value={dem.statut}
                           disabled={busyAction || isLockedForStudent}
                           onChange={(e) => handleUpdateDemandeStatut(dem.id, e.target.value as StatutDemande)}
                           aria-label="Changer le statut de la demande"
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium flex-1 min-w-0 disabled:bg-slate-100 disabled:text-slate-500"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium flex-1 min-w-[140px] disabled:bg-slate-100 disabled:text-slate-500"
                         >
                           {STATUTS_DEMANDE.map((st) => (
                             <option key={st} value={st}>
@@ -1109,14 +1168,24 @@ export const FicheEleveScreen: React.FC = () => {
                           ))}
                         </select>
                         {!isLockedForStudent && (
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() => handleDeleteDemande(dem.id)}
-                            className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 shrink-0 disabled:opacity-50"
-                          >
-                            Supprimer
-                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => openEditDemandeModal(dem)}
+                              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-[#192F59] hover:bg-slate-50 disabled:opacity-50"
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => handleDeleteDemande(dem.id)}
+                              className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                            >
+                              Supprimer
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1132,7 +1201,7 @@ export const FicheEleveScreen: React.FC = () => {
                       <th className="px-4 py-3">Entreprise, commune &amp; contact</th>
                       <th className="px-4 py-3">Statut</th>
                       <th className="px-4 py-3">Envoi / Moyen</th>
-                      <th className="px-4 py-3">Relance prévue</th>
+                      <th className="px-4 py-3">Relance / Entretien</th>
                       <th className="px-4 py-3">Observations</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
@@ -1199,26 +1268,41 @@ export const FicheEleveScreen: React.FC = () => {
                             <div className="text-slate-400">{dem.moyenUtilise ?? '—'}</div>
                           </td>
                           <td className="px-4 py-3 text-xs text-slate-600 tabular-nums">
-                            {formatDateFR(dem.dateRelance)}
+                            <div>{formatDateFR(dem.dateRelance)}</div>
+                            {dem.dateEntretien && (
+                              <div className="text-indigo-700 font-medium">
+                                Entretien : {formatDateFR(dem.dateEntretien)}
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3 text-xs text-slate-700 max-w-xs">
                             {dem.resultat || '—'}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
                             {isLockedForStudent ? (
                               <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                                 <Lock className="h-3 w-3" aria-hidden="true" />
                                 Confirmé
                               </span>
                             ) : (
-                              <button
-                                type="button"
-                                disabled={busyAction}
-                                onClick={() => handleDeleteDemande(dem.id)}
-                                className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
-                              >
-                                Supprimer
-                              </button>
+                              <div className="inline-flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  disabled={busyAction}
+                                  onClick={() => openEditDemandeModal(dem)}
+                                  className="text-xs font-medium text-[#192F59] hover:underline disabled:opacity-50"
+                                >
+                                  Modifier
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyAction}
+                                  onClick={() => handleDeleteDemande(dem.id)}
+                                  className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                                >
+                                  Supprimer
+                                </button>
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -1461,22 +1545,27 @@ export const FicheEleveScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Modale nouvelle demande */}
+      {/* Modale nouvelle demande / modification demande */}
       {showNewDemande && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-2 sm:p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
-              <h2 className="text-lg font-semibold text-[#192F59]">Nouvelle demande de stage</h2>
+              <h2 className="text-lg font-semibold text-[#192F59]">
+                {editingDemandeId ? 'Modifier la demande de stage' : 'Nouvelle demande de stage'}
+              </h2>
               <button
                 type="button"
-                onClick={() => setShowNewDemande(false)}
+                onClick={() => {
+                  setShowNewDemande(false);
+                  setEditingDemandeId(null);
+                }}
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 aria-label="Fermer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleCreateDemande} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+            <form onSubmit={handleSaveDemande} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -1546,23 +1635,32 @@ export const FicheEleveScreen: React.FC = () => {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-slate-700 mb-1">Date d’envoi</label>
                   <input
                     type="date"
                     value={demDateEnvoi}
                     onChange={(e) => setDemDateEnvoi(e.target.value)}
-                    className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
                   />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Date de relance prévue</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Relance prévue</label>
                   <input
                     type="date"
                     value={demDateRelance}
                     onChange={(e) => setDemDateRelance(e.target.value)}
-                    className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Date entretien</label>
+                  <input
+                    type="date"
+                    value={demDateEntretien}
+                    onChange={(e) => setDemDateEntretien(e.target.value)}
+                    className="w-full min-w-0 rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
                   />
                 </div>
               </div>
@@ -1579,7 +1677,10 @@ export const FicheEleveScreen: React.FC = () => {
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowNewDemande(false)}
+                  onClick={() => {
+                    setShowNewDemande(false);
+                    setEditingDemandeId(null);
+                  }}
                   className="w-full sm:w-auto rounded-lg border border-slate-300 px-4 py-2.5 sm:py-2 text-sm font-medium text-slate-700"
                 >
                   Annuler
@@ -1589,7 +1690,7 @@ export const FicheEleveScreen: React.FC = () => {
                   disabled={busyAction}
                   className="w-full sm:w-auto rounded-lg bg-[#192F59] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
                 >
-                  Enregistrer
+                  {editingDemandeId ? 'Enregistrer les modifications' : 'Enregistrer'}
                 </button>
               </div>
             </form>

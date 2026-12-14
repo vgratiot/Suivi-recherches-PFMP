@@ -3,7 +3,7 @@ import { Building2, Clock, MapPin, Plus, Search, User, X } from 'lucide-react';
 import { DemandeStatusBadge } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
-import { MoyenContact, StatutDemande } from '../types';
+import { DemandeStage, MoyenContact, StatutDemande } from '../types';
 import { daysBetween, formatDateFR, isDemandeEnRetard10Jours } from '../utils/helpers';
 
 const STATUTS: StatutDemande[] = [
@@ -34,8 +34,9 @@ export const DemandesScreen: React.FC = () => {
   const [classeFilter, setClasseFilter] = useState('all');
   const [onlyOverdue, setOnlyOverdue] = useState(false);
 
-  // Création demande
+  // Création / modification demande
   const [showModal, setShowModal] = useState(false);
+  const [editingDemandeId, setEditingDemandeId] = useState<string | null>(null);
   const [eleveId, setEleveId] = useState(currentEleve?.id ?? accessibleEleves[0]?.id ?? '');
   const [entrepriseNom, setEntrepriseNom] = useState('');
   const [entrepriseCommune, setEntrepriseCommune] = useState('');
@@ -76,11 +77,13 @@ export const DemandesScreen: React.FC = () => {
   ]);
 
   const handleOpenNew = () => {
+    setEditingDemandeId(null);
     setEleveId(currentEleve?.id ?? accessibleEleves.find((e) => e.statut === 'actif')?.id ?? '');
     setEntrepriseNom('');
     setEntrepriseCommune('');
     setEntrepriseContact('');
     setStatut('Candidature envoyée');
+    setMoyen('Email');
     setDateEnvoi(new Date().toISOString().slice(0, 10));
     setDateRelance('');
     setDateEntretien('');
@@ -88,7 +91,22 @@ export const DemandesScreen: React.FC = () => {
     setShowModal(true);
   };
 
-  const handleCreateDemande = async (e: React.FormEvent) => {
+  const handleOpenEdit = (dem: DemandeStage) => {
+    setEditingDemandeId(dem.id);
+    setEleveId(dem.eleveId);
+    setEntrepriseNom(dem.entrepriseNom);
+    setEntrepriseCommune(dem.entrepriseCommune);
+    setEntrepriseContact(dem.entrepriseContact ?? '');
+    setStatut(dem.statut);
+    setMoyen(dem.moyenUtilise ?? 'Email');
+    setDateEnvoi(dem.dateEnvoi ?? '');
+    setDateRelance(dem.dateRelance ?? '');
+    setDateEntretien(dem.dateEntretien ?? '');
+    setResultat(dem.resultat ?? '');
+    setShowModal(true);
+  };
+
+  const handleSaveDemande = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
     if (!entrepriseNom.trim() || !entrepriseCommune.trim()) {
@@ -96,26 +114,48 @@ export const DemandesScreen: React.FC = () => {
       return;
     }
     try {
-      await dataService.createDemande(
-        {
-          eleveId: currentEleve?.id ?? eleveId,
-          entrepriseNom: entrepriseNom.trim(),
-          entrepriseCommune: entrepriseCommune.trim(),
-          entrepriseContact: entrepriseContact.trim(),
-          statut,
-          dateEnvoi: statut === 'À contacter' ? '' : dateEnvoi,
-          dateRelance,
-          dateEntretien: dateEntretien || undefined,
-          moyenUtilise: moyen,
-          resultat,
-        },
-        currentUser.id
-      );
-      await refreshState();
-      setShowModal(false);
-      notify('Demande de stage ajoutée.', 'success');
+      if (editingDemandeId) {
+        await dataService.updateDemande(
+          editingDemandeId,
+          {
+            entrepriseNom: entrepriseNom.trim(),
+            entrepriseCommune: entrepriseCommune.trim(),
+            entrepriseContact: entrepriseContact.trim(),
+            statut,
+            dateEnvoi,
+            dateRelance,
+            dateEntretien,
+            moyenUtilise: moyen,
+            resultat,
+          },
+          currentUser.id
+        );
+        await refreshState();
+        setShowModal(false);
+        setEditingDemandeId(null);
+        notify('Demande de stage mise à jour.', 'success');
+      } else {
+        await dataService.createDemande(
+          {
+            eleveId: currentEleve?.id ?? eleveId,
+            entrepriseNom: entrepriseNom.trim(),
+            entrepriseCommune: entrepriseCommune.trim(),
+            entrepriseContact: entrepriseContact.trim(),
+            statut,
+            dateEnvoi: statut === 'À contacter' ? '' : dateEnvoi,
+            dateRelance,
+            dateEntretien: dateEntretien || undefined,
+            moyenUtilise: moyen,
+            resultat,
+          },
+          currentUser.id
+        );
+        await refreshState();
+        setShowModal(false);
+        notify('Demande de stage ajoutée.', 'success');
+      }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Erreur lors de la création.', 'error');
+      notify(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement.', 'error');
     }
   };
 
@@ -309,13 +349,13 @@ export const DemandesScreen: React.FC = () => {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <select
                         value={dem.statut}
                         disabled={!isStaff && dem.statut === 'Stage confirmé'}
                         onChange={(e) => handleUpdateStatut(dem.id, e.target.value as StatutDemande)}
                         aria-label="Statut de la demande"
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs flex-1 min-w-0 disabled:bg-slate-100"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs flex-1 min-w-[140px] disabled:bg-slate-100"
                       >
                         {STATUTS.map((s) => (
                           <option key={s} value={s}>
@@ -324,13 +364,22 @@ export const DemandesScreen: React.FC = () => {
                         ))}
                       </select>
                       {(isStaff || dem.statut !== 'Stage confirmé') && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDemande(dem.id)}
-                          className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 shrink-0"
-                        >
-                          Supprimer
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(dem)}
+                            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-[#192F59] hover:bg-slate-50"
+                          >
+                            Modifier
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDemande(dem.id)}
+                            className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                          >
+                            Supprimer
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -440,13 +489,22 @@ export const DemandesScreen: React.FC = () => {
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           {(isStaff || dem.statut !== 'Stage confirmé') && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDemande(dem.id)}
-                              className="text-xs font-medium text-red-600 hover:underline"
-                            >
-                              Supprimer
-                            </button>
+                            <div className="inline-flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEdit(dem)}
+                                className="text-xs font-medium text-[#192F59] hover:underline"
+                              >
+                                Modifier
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDemande(dem.id)}
+                                className="text-xs font-medium text-red-600 hover:underline"
+                              >
+                                Supprimer
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -459,7 +517,7 @@ export const DemandesScreen: React.FC = () => {
         )}
       </div>
 
-      {/* Modale nouvelle demande avec saisie directe entreprise, commune, contact/service */}
+      {/* Modale nouvelle demande / modification */}
       {showModal && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-2 sm:p-4"
@@ -468,10 +526,15 @@ export const DemandesScreen: React.FC = () => {
         >
           <div className="w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
-              <h2 className="text-lg font-semibold text-[#192F59]">Enregistrer une demande de stage</h2>
+              <h2 className="text-lg font-semibold text-[#192F59]">
+                {editingDemandeId ? 'Modifier la demande de stage' : 'Enregistrer une demande de stage'}
+              </h2>
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => {
+                  setShowModal(false);
+                  setEditingDemandeId(null);
+                }}
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 aria-label="Fermer"
               >
@@ -479,17 +542,18 @@ export const DemandesScreen: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleCreateDemande} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+            <form onSubmit={handleSaveDemande} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
               {isStaff && (
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-slate-700 mb-1">Élève</label>
                   <select
                     value={eleveId}
+                    disabled={Boolean(editingDemandeId)}
                     onChange={(e) => setEleveId(e.target.value)}
-                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-600"
                   >
                     {accessibleEleves
-                      .filter((e) => e.statut === 'actif')
+                      .filter((e) => e.statut === 'actif' || e.id === eleveId)
                       .map((el) => {
                         const u = state.utilisateurs.find((x) => x.id === el.utilisateurId);
                         const c = state.classes.find((cls) => cls.id === el.classeId);
@@ -618,7 +682,10 @@ export const DemandesScreen: React.FC = () => {
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    setShowModal(false);
+                    setEditingDemandeId(null);
+                  }}
                   className="w-full sm:w-auto rounded-lg border border-slate-300 px-4 py-2.5 sm:py-2 text-sm font-medium text-slate-700"
                 >
                   Annuler
@@ -627,7 +694,7 @@ export const DemandesScreen: React.FC = () => {
                   type="submit"
                   className="w-full sm:w-auto rounded-lg bg-[#192F59] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-[#162A50]"
                 >
-                  Enregistrer la demande
+                  {editingDemandeId ? 'Enregistrer les modifications' : 'Enregistrer la demande'}
                 </button>
               </div>
             </form>

@@ -1856,12 +1856,14 @@ class FirestoreDataService {
 
     const nextNom = patch.entrepriseNom !== undefined ? clip(patch.entrepriseNom, 160) : dem.entrepriseNom;
     if (!nextNom) throw new Error('Le nom de l’entreprise ne peut pas être vide.');
+    const nextCommune =
+      patch.entrepriseCommune !== undefined ? clip(patch.entrepriseCommune, 120) : dem.entrepriseCommune;
+    if (!nextCommune) throw new Error('La commune de l’entreprise ne peut pas être vide.');
 
     const nextStatut = patch.statut ?? dem.statut;
     await fsUpdateDoc('demandes', demandeId, {
       entrepriseNom: nextNom,
-      entrepriseCommune:
-        patch.entrepriseCommune !== undefined ? clip(patch.entrepriseCommune, 120) : dem.entrepriseCommune,
+      entrepriseCommune: nextCommune,
       entrepriseContact:
         patch.entrepriseContact !== undefined ? clip(patch.entrepriseContact, 160) : dem.entrepriseContact,
       statut: nextStatut,
