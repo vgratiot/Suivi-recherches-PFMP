@@ -166,9 +166,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLoadingData(true);
       setNeedsEmailVerification(false);
       try {
+        if (!fbUser.emailVerified) {
+          await fbUser.reload().catch(() => {});
+        }
+        const activeFbUser = auth.currentUser ?? fbUser;
+        if (activeFbUser.emailVerified) {
+          const tokenResult = await activeFbUser.getIdTokenResult().catch(() => null);
+          if (tokenResult?.claims?.email_verified !== true) {
+            await activeFbUser.getIdToken(true);
+          }
+        }
+
         const regMeta = pendingRegistrationMetaRef.current;
         const inviteToken = regMeta?.inviteToken || pendingInvite?.token;
-        const profile = await dataService.ensureUserProfile(fbUser, {
+        const profile = await dataService.ensureUserProfile(activeFbUser, {
           inviteToken,
           nom: regMeta?.nom,
           prenom: regMeta?.prenom,
@@ -387,6 +398,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notify('Votre adresse email n’est pas encore marquée comme vérifiée. Cliquez sur le lien reçu dans votre messagerie.', 'info');
         return;
       }
+      await updated.getIdToken(true);
       await bootstrapAndLoad(updated);
       notify('Adresse email vérifiée avec succès.', 'success');
     } catch (err) {
