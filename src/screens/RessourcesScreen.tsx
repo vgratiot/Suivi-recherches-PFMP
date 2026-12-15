@@ -195,11 +195,12 @@ P.J.: C.V. et document réponse`,
 const CONSEILS_RELANCE = [
   {
     titre: 'Quand relancer une entreprise ?',
-    texte: 'Relancez systématiquement 7 à 10 jours après l’envoi d’un email ou le dépôt d’un CV. Au-delà de 10 jours sans réponse, l’application signale automatiquement la demande à relancer.',
+    texte: 'Relancez systématiquement 7 à 10 jours après l’envoi ou le dépôt de vos documents. Au-delà de 10 jours sans réponse, l’application signale automatiquement la demande à relancer.',
   },
   {
     titre: 'Trame d’appel téléphonique de relance',
-    texte: '« Bonjour, je m’appelle [Prénom Nom], élève en Bac Pro MP3D au LPO Jules Verne. Je vous ai transmis ma candidature le [date] pour un stage du [date] au [date]. Avez-vous eu l’occasion de consulter mon CV ? Serait-il possible de convenir d’un bref échange avec le responsable ? »',
+    texte:
+      '« Bonjour, je m’appelle [Prénom Nom], élève en Bac Pro Modélisation et Prototypage 3D au LPO Jules Verne de Château-Thierry. Serait-il possible de parler avec le responsable du bureau d’études ?\nBonjour, je m’appelle [Prénom Nom], élève en Bac Pro Modélisation et Prototypage 3D au LPO Jules Verne de Château-Thierry. Je vous ai transmis ma candidature le [date] pour un stage du [date] au [date]. Avez-vous eu l’occasion de consulter mon CV et ma lettre de motivation ? ……….. »',
   },
   {
     titre: 'Message type de relance par email',
@@ -408,7 +409,7 @@ export const RessourcesScreen: React.FC = () => {
               {CONSEILS_RELANCE.map((c, idx) => (
                 <div key={idx} className="rounded-lg bg-slate-50 border border-slate-200 p-4">
                   <h3 className="text-sm font-semibold text-[#192F59]">{c.titre}</h3>
-                  <p className="mt-1.5 text-xs text-slate-700 leading-relaxed">{c.texte}</p>
+                  <p className="mt-1.5 text-xs text-slate-700 leading-relaxed whitespace-pre-line">{c.texte}</p>
                 </div>
               ))}
             </div>
