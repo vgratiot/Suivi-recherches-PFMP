@@ -13,6 +13,7 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'vgratiot@gmail.com';
+export const INVITE_SENDER_EMAIL = 'admin.suivi.stages@gmail.com';
 export const EMAIL_FOR_SIGNIN_STORAGE_KEY = 'lpo_jules_verne_email_for_signin';
 
 async function testConnection(): Promise<void> {

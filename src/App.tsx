@@ -7,6 +7,7 @@ import { Clock, LogOut, MailCheck, RefreshCw } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { AppProvider, useApp } from './context/AppContext';
+import { INVITE_SENDER_EMAIL } from './services/firebase';
 import { AdministrationScreen } from './screens/AdministrationScreen';
 import { ConfidentialiteScreen } from './screens/ConfidentialiteScreen';
 import { ConnexionScreen } from './screens/ConnexionScreen';
@@ -113,7 +114,8 @@ const PendingActivationScreen: React.FC = () => {
             Votre compte (<span className="font-mono font-medium text-slate-800">{currentUser?.email}</span>) est bien enregistré auprès du <strong>LPO Jules Verne</strong>, mais n’a pas encore été rattaché à une classe ou activé par l’équipe pédagogique.
           </p>
           <p className="text-xs text-slate-500">
-            Veuillez contacter votre professeur référent ou l’administrateur de l’établissement pour activer votre accès.
+            Veuillez contacter votre professeur référent ou l’administration des stages (
+            <span className="font-mono text-slate-700">{INVITE_SENDER_EMAIL}</span>) pour activer votre accès.
           </p>
         </div>
 

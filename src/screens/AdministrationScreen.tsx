@@ -16,6 +16,7 @@ import { ConfirmDeleteConfig, ConfirmDeleteModal } from '../components/ConfirmDe
 import { InviteLinkModal, InviteTarget } from '../components/InviteLinkModal';
 import { roleLabel, useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
+import { INVITE_SENDER_EMAIL } from '../services/firebase';
 import { ModeAuthentification, NiveauClasse, RoleUtilisateur } from '../types';
 import {
   downloadTextFile,
@@ -1242,11 +1243,16 @@ export const AdministrationScreen: React.FC = () => {
 
           {preinscriptions.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
-              <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Pré-inscriptions en attente de création / première connexion ({preinscriptions.length})
-                </h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Pré-inscriptions en attente de création / première connexion ({preinscriptions.length})
+                  </h3>
+                </div>
+                <span className="text-xs text-slate-500">
+                  Expéditeur messagerie : <span className="font-mono font-medium text-[#192F59]">{INVITE_SENDER_EMAIL}</span>
+                </span>
               </div>
               <ul className="divide-y divide-slate-100 text-xs">
                 {preinscriptions.map((pre) => (

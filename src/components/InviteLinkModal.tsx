@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy, Globe, KeyRound, Link2, Mail, RefreshCw, Send, X } from 'lucide-react';
 import { roleLabel, useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
+import { INVITE_SENDER_EMAIL } from '../services/firebase';
 import { RoleUtilisateur } from '../types';
 import {
   getDefaultPublicAppBaseUrl,
@@ -107,16 +108,26 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
     }
   };
 
-  const mailtoSubject = encodeURIComponent('LPO Jules Verne – Création de votre compte Suivi des Stages');
-  const mailtoBody = encodeURIComponent(
+  const recipientEmail = target.email.trim().toLowerCase();
+  const roleDisplay = roleLabel(target.role);
+  const rawSubject = `LPO Jules Verne – Création de votre compte Suivi des Stages (${roleDisplay})`;
+  const rawBody =
     `Bonjour${fullName ? ` ${fullName}` : ''},\n\n` +
-      `Un accès (${roleLabel(target.role)}) vous a été préparé sur la plateforme de suivi des recherches de stage du LPO Jules Verne.\n\n` +
-      `Pour créer votre compte avec votre mot de passe (ou via Google), cliquez sur le lien personnel ci-dessous :\n` +
-      `${inviteUrl}\n\n` +
-      `Identifiant (email) : ${target.email}\n\n` +
-      `Cordialement,\nL’équipe pédagogique du LPO Jules Verne`
-  );
-  const mailtoHref = `mailto:${encodeURIComponent(target.email)}?subject=${mailtoSubject}&body=${mailtoBody}`;
+    `Votre accès (${roleDisplay}) a été pré-inscrit sur la plateforme de suivi des recherches de stage du LPO Jules Verne.\n\n` +
+    `Pour créer votre compte avec votre mot de passe (ou vous connecter via Google), cliquez sur le lien personnel ci-dessous :\n` +
+    `${inviteUrl}\n\n` +
+    `Adresse e-mail de connexion : ${recipientEmail}\n` +
+    `Messagerie de contact / réponse : ${INVITE_SENDER_EMAIL}\n\n` +
+    `Cordialement,\nAdministration Suivi des Stages – LPO Jules Verne (${INVITE_SENDER_EMAIL})`;
+
+  const mailtoSubject = encodeURIComponent(rawSubject);
+  const mailtoBody = encodeURIComponent(rawBody);
+  const mailtoHref = `mailto:${encodeURIComponent(recipientEmail)}?from=${encodeURIComponent(
+    INVITE_SENDER_EMAIL
+  )}&reply-to=${encodeURIComponent(INVITE_SENDER_EMAIL)}&subject=${mailtoSubject}&body=${mailtoBody}`;
+  const gmailComposeHref = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(
+    INVITE_SENDER_EMAIL
+  )}&to=${encodeURIComponent(recipientEmail)}&su=${mailtoSubject}&body=${mailtoBody}`;
 
   const handleSendFirebaseEmailLink = async () => {
     setSendingEmailLink(true);
@@ -284,26 +295,46 @@ export const InviteLinkModal: React.FC<InviteLinkModalProps> = ({ target, onClos
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5 text-[#192F59]" aria-hidden="true" />
+                  <span>Messagerie d’envoi :</span>
+                </span>
+                <span className="font-mono font-semibold text-[#192F59]">{INVITE_SENDER_EMAIL}</span>
+              </div>
+
+              <div className="space-y-2 pt-1">
                 <a
-                  href={mailtoHref}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  href={gmailComposeHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#192F59] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#162A50]"
                 >
-                  <Mail className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
-                  <span>Envoyer via ma messagerie</span>
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Envoyer via Gmail ({INVITE_SENDER_EMAIL})</span>
                 </a>
 
-                <button
-                  type="button"
-                  disabled={sendingEmailLink}
-                  onClick={handleSendFirebaseEmailLink}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-3.5 py-2.5 text-xs font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
-                >
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {sendingEmailLink ? 'Envoi Firebase…' : 'Envoyer par lien Firebase'}
-                  </span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <a
+                    href={mailtoHref}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Mail className="h-4 w-4 text-[#27874B]" aria-hidden="true" />
+                    <span>Envoyer via ma messagerie</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    disabled={sendingEmailLink}
+                    onClick={handleSendFirebaseEmailLink}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-3.5 py-2.5 text-xs font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {sendingEmailLink ? 'Envoi Firebase…' : 'Envoyer par lien Firebase'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
