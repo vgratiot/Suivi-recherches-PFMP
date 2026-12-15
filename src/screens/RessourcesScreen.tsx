@@ -211,7 +211,7 @@ const FICHES_ENTRETIEN = [
   {
     titre: 'Avant l’entretien : préparer son dossier',
     points: [
-      'Imprimer 2 exemplaires de son CV et de la fiche de présentation des dates de stage.',
+      'Imprimer un exemplaire de votre CV et de votre document réponse.',
       'Se renseigner sur les réalisations et les machines/logiciels de l’entreprise.',
       'Préparer quelques impressions ou photos de vos réalisation en cours (portfolio).',
     ],
