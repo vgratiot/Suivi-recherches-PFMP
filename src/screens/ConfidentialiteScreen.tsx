@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Download, Lock, Server, ShieldCheck } from 'lucide-react';
+import { Download, FileText, Lock, Server, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { dataService } from '../services/dataService';
 import { downloadTextFile } from '../utils/helpers';
+import { downloadSecurityDocx } from '../utils/securityDocxExport';
 
 export const ConfidentialiteScreen: React.FC = () => {
   const { currentUser, refreshState, notify } = useApp();
   const [exporting, setExporting] = useState(false);
+  const [exportingDocx, setExportingDocx] = useState(false);
 
   if (!currentUser) return null;
 
@@ -48,7 +50,7 @@ export const ConfidentialiteScreen: React.FC = () => {
           L’application de suivi des stages du <strong>LPO Jules Verne</strong> repose sur Google Cloud / Firebase Firestore hébergé dans la région européenne <span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">europe-west2</span> (chiffrement des données au repos et en transit via HTTPS).
         </p>
         <p className="text-sm text-slate-700 leading-relaxed">
-          L’accès est strictement authentifié via <strong>Google Sign-In</strong> (adresse email vérifiée requise) et contrôlé côté serveur par des règles de sécurité Firestore (<span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">firestore.rules</span>) : chaque élève n’accède qu’à sa propre fiche, ses propres documents (limités à 700 Ko par fichier) et ses propres demandes de stage.
+          L’accès est strictement authentifié via <strong>Firebase Authentication</strong> (connexion Google ou adresse e-mail/mot de passe avec vérification d’e-mail ou jeton d’invitation unique) et contrôlé côté serveur par des règles de sécurité Firestore (<span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">firestore.rules</span>) : chaque élève n’accède qu’à sa propre fiche, ses propres documents (limités à 700 Ko par fichier) et ses propres demandes de stage.
         </p>
       </section>
 
@@ -106,6 +108,49 @@ export const ConfidentialiteScreen: React.FC = () => {
           </button>
         </div>
       </section>
+
+      {/* Dossier de présentation sécurité (Front-end & Back-end) — Administrateur uniquement */}
+      {currentUser.role === 'admin' && (
+        <section className="rounded-xl border border-[#192F59]/20 bg-[#EEF3FA]/50 p-4 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2.5 text-[#192F59]">
+            <FileText className="h-5 w-5" aria-hidden="true" />
+            <h2 className="text-base font-semibold">
+              Dossier de présentation sécurité (Front-end &amp; Back-end)
+            </h2>
+          </div>
+          <p className="text-sm text-slate-700 leading-relaxed">
+            Téléchargez le document Word complet présentant l’architecture technique et les mesures de sécurité de l’application côté Front-end (authentification, cloisonnement par rôle, validation, absence de secrets locaux) et côté Back-end (règles Firestore serveur, matrice des droits par collection, intégrité des données et conformité RGPD).
+          </p>
+          <div>
+            <button
+              type="button"
+              disabled={exportingDocx}
+              onClick={async () => {
+                setExportingDocx(true);
+                try {
+                  await downloadSecurityDocx();
+                  notify('Dossier de sécurité Word (.docx) téléchargé.', 'success');
+                } catch (err) {
+                  notify(
+                    err instanceof Error ? err.message : 'Impossible de générer le document Word.',
+                    'error'
+                  );
+                } finally {
+                  setExportingDocx(false);
+                }
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27874B] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {exportingDocx
+                  ? 'Génération du document Word…'
+                  : 'Télécharger le dossier de sécurité (Word .docx)'}
+              </span>
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

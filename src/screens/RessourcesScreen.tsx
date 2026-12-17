@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { BookOpen, Check, Copy, Download, Eye, FileText, PhoneCall } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, Check, CheckCircle2, Copy, Download, Eye, FileText, HelpCircle, PhoneCall } from 'lucide-react';
 import { PdfFicheTarget, PdfViewerModal } from '../components/PdfViewerModal';
-import { useApp } from '../context/AppContext';
+import { roleLabel, useApp } from '../context/AppContext';
+import { ROLE_ORDER, USER_GUIDES } from '../data/userGuides';
+import { RoleUtilisateur } from '../types';
 import { downloadTextFile } from '../utils/helpers';
+import { downloadAllUserGuidesDocx, downloadUserGuideDocx } from '../utils/userGuideDocxExport';
 
 const FICHES_TECHNIQUES = [
   {
@@ -229,11 +232,25 @@ const FICHES_ENTRETIEN = [
 ];
 
 export const RessourcesScreen: React.FC = () => {
-  const { notify } = useApp();
-  const [tab, setTab] = useState<'fiches' | 'modeles' | 'conseils'>('fiches');
+  const { currentUser, notify } = useApp();
+  const [tab, setTab] = useState<'fiches' | 'modeles' | 'conseils' | 'notices'>('fiches');
+  const [selectedGuideRole, setSelectedGuideRole] = useState<RoleUtilisateur>(
+    currentUser?.role ?? 'eleve'
+  );
+  const [exportingGuideDocx, setExportingGuideDocx] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeFiche, setActiveFiche] = useState<PdfFicheTarget | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentUser?.role) {
+      setSelectedGuideRole(currentUser.role);
+    }
+  }, [currentUser?.role]);
+
+  const isStaffUser = Boolean(currentUser && currentUser.role !== 'eleve');
+  const effectiveGuideRole: RoleUtilisateur = isStaffUser ? selectedGuideRole : 'eleve';
+  const activeGuide = USER_GUIDES[effectiveGuideRole];
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -310,6 +327,15 @@ export const RessourcesScreen: React.FC = () => {
           }`}
         >
           Relances &amp; Entretien
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('notices')}
+          className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+            tab === 'notices' ? 'bg-white text-[#192F59] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Notices d’utilisation
         </button>
       </div>
 
@@ -434,6 +460,146 @@ export const RessourcesScreen: React.FC = () => {
                   </ul>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notices d'utilisation selon le profil utilisateur */}
+      {tab === 'notices' && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-[#192F59]">
+                <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <h2 className="text-base font-semibold">
+                  {isStaffUser
+                    ? 'Notices d’utilisation par profil utilisateur'
+                    : 'Votre notice d’utilisation Élève'}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600">
+                {isStaffUser
+                  ? 'Consultez votre notice ou basculez vers un autre rôle pour préparer un accompagnement ou exporter le guide au format Word.'
+                  : 'Guide pas à pas pour activer votre compte, déposer vos documents et suivre vos candidatures.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={exportingGuideDocx}
+                onClick={async () => {
+                  setExportingGuideDocx(true);
+                  try {
+                    await downloadUserGuideDocx(effectiveGuideRole);
+                    notify(`Notice « ${roleLabel(effectiveGuideRole)} » téléchargée (.docx).`, 'success');
+                  } catch (err) {
+                    notify(err instanceof Error ? err.message : 'Export Word impossible.', 'error');
+                  } finally {
+                    setExportingGuideDocx(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#192F59] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#162A50] disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isStaffUser
+                    ? `Télécharger (${roleLabel(effectiveGuideRole)} .docx)`
+                    : 'Télécharger ma notice (Word .docx)'}
+                </span>
+              </button>
+
+              {isStaffUser && (
+                <button
+                  type="button"
+                  disabled={exportingGuideDocx}
+                  onClick={async () => {
+                    setExportingGuideDocx(true);
+                    try {
+                      await downloadAllUserGuidesDocx();
+                      notify('Pack complet des 4 notices téléchargé (.docx).', 'success');
+                    } catch (err) {
+                      notify(err instanceof Error ? err.message : 'Export Word impossible.', 'error');
+                    } finally {
+                      setExportingGuideDocx(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#27874B] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F723E] disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Télécharger les 4 notices (.docx)</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {isStaffUser && (
+            <div className="flex flex-wrap items-center gap-2">
+              {ROLE_ORDER.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setSelectedGuideRole(r)}
+                  className={`px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors ${
+                    effectiveGuideRole === r
+                      ? 'bg-[#192F59] text-white border-[#192F59]'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {roleLabel(r)}
+                  {currentUser?.role === r ? ' (Votre rôle)' : ''}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+            <div className="border-b border-slate-100 pb-4 space-y-1.5">
+              <span className="inline-block rounded bg-[#EEF3FA] px-2.5 py-0.5 text-xs font-semibold text-[#192F59]">
+                Profil : {roleLabel(activeGuide.role)}
+              </span>
+              <h3 className="text-lg font-bold text-[#192F59]">{activeGuide.titre}</h3>
+              <p className="text-xs font-medium text-[#27874B]">{activeGuide.sousTitre}</p>
+              <p className="text-sm text-slate-700 leading-relaxed pt-1">{activeGuide.resume}</p>
+            </div>
+
+            <div className="rounded-lg border border-[#192F59]/15 bg-[#EEF3FA]/60 p-4 space-y-1">
+              <p className="text-xs font-semibold text-[#192F59]">Accès et première connexion</p>
+              <p className="text-xs text-slate-700 leading-relaxed">{activeGuide.prerequisConnexion}</p>
+            </div>
+
+            <div className="space-y-4">
+              {activeGuide.sections.map((section, sIdx) => (
+                <div key={sIdx} className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                  <div>
+                    <h4 className="text-sm font-semibold text-[#192F59]">{section.titre}</h4>
+                    {section.description && (
+                      <p className="text-xs text-slate-500 mt-0.5">{section.description}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2.5">
+                    {section.etapes.map((etape, eIdx) => (
+                      <div key={eIdx} className="rounded-lg bg-white border border-slate-200/80 p-3 text-xs leading-relaxed">
+                        <p className="font-semibold text-[#27874B]">{etape.titre}</p>
+                        <p className="text-slate-700 mt-1">{etape.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-lg border border-[#27874B]/30 bg-[#EDF8F1] p-4 space-y-2">
+              <p className="text-xs font-semibold text-[#163822]">Points d’attention et bonnes pratiques</p>
+              <ul className="space-y-1.5 text-xs text-[#1F5332]">
+                {activeGuide.rappelsImportants.map((rappel, rIdx) => (
+                  <li key={rIdx} className="flex items-start gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#27874B] shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{rappel}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
